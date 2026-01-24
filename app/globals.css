@@ -1,0 +1,45 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #284C97;
+  --color-secondary: #1DAAE7;
+  --color-accent: #E02D30;
+  --surface: #0f172a;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  background: radial-gradient(circle at 20% 20%, rgba(40, 76, 151, 0.08), transparent 32%),
+    radial-gradient(circle at 80% 0%, rgba(29, 170, 231, 0.10), transparent 28%),
+    #f7f9fc;
+}
+
+a { @apply text-secondary transition-colors hover:text-primary; }
+
+.container { @apply mx-auto max-w-6xl px-4; }
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-white/80 backdrop-blur shadow-[0_10px_40px_rgba(15,23,42,0.08)] border border-slate-100;
+  }
+  .pill {
+    @apply inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 font-semibold transition-transform duration-150;
+  }
+  .btn-primary { @apply bg-primary text-white shadow hover:translate-y-[-1px] hover:shadow-lg hover:text-white hover:bg-primary; }
+  .btn-ghost { @apply bg-white text-slate-900 border border-slate-200 hover:translate-y-[-1px]; }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-inner shadow-slate-100 focus:border-primary focus:outline-none;
+  }
+  .label {
+    @apply text-sm font-semibold text-slate-700;
+  }
+}
