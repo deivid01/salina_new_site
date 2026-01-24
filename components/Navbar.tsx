@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { LINKS } from "../lib/links";
 
 type Item = {
@@ -37,8 +37,23 @@ const NAV_ITEMS: Item[] = [
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [dropdown, setDropdown] = useState<string | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const toggle = () => setOpen((s) => !s);
+
+  const handleMouseEnter = (label: string) => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    setDropdown(label);
+  };
+
+  const handleMouseLeave = () => {
+    timeoutRef.current = setTimeout(() => {
+      setDropdown(null);
+    }, 200);
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/80 backdrop-blur">
@@ -96,8 +111,8 @@ export default function Navbar() {
                 <div
                   key={item.label}
                   className="relative"
-                  onMouseEnter={() => setDropdown(item.label)}
-                  onMouseLeave={() => setDropdown(null)}
+                  onMouseEnter={() => handleMouseEnter(item.label)}
+                  onMouseLeave={handleMouseLeave}
                 >
                   <button
                     onClick={() => setDropdown(dropdown === item.label ? null : item.label)}
@@ -106,22 +121,24 @@ export default function Navbar() {
                     {item.label}
                   </button>
                   {dropdown === item.label && (
-                    <div className="md:absolute md:left-0 md:mt-2 md:w-64 card md:py-3">
-                      <ul className="flex flex-col gap-1">
-                        {item.children?.map((child) => {
-                          const Comp = child.external ? "a" : Link;
-                          return (
-                            <Comp
-                              key={child.label}
-                              href={child.href}
-                              {...(child.external ? { target: "_blank", rel: "noreferrer" } : {})}
-                              className="px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50"
-                            >
-                              {child.label}
-                            </Comp>
-                          );
-                        })}
-                      </ul>
+                    <div className="md:absolute md:left-0 md:top-full md:pt-1 md:w-64">
+                      <div className="card py-3">
+                        <ul className="flex flex-col gap-1">
+                          {item.children?.map((child) => {
+                            const Comp = child.external ? "a" : Link;
+                            return (
+                              <Comp
+                                key={child.label}
+                                href={child.href}
+                                {...(child.external ? { target: "_blank", rel: "noreferrer" } : {})}
+                                className="px-4 py-2 text-sm text-slate-700 transition hover:bg-slate-50 rounded-lg"
+                              >
+                                {child.label}
+                              </Comp>
+                            );
+                          })}
+                        </ul>
+                      </div>
                     </div>
                   )}
                 </div>

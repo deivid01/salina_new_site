@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-br">
-      <body className="min-h-screen bg-slate-50 text-slate-900">
+    <html lang="pt-br" suppressHydrationWarning>
+      <body className="min-h-screen bg-slate-50 text-slate-900" suppressHydrationWarning>
         <Navbar />
         <main className="container py-6">{children}</main>
         <Footer />
