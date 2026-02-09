@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import dynamic from "next/dynamic";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
+const PdfViewer = dynamic(() => import("../../components/PdfViewer"), { ssr: false });
 
 export default function JornalPage() {
   const [numPages, setNumPages] = useState<number>(0);
@@ -23,9 +23,12 @@ export default function JornalPage() {
       </div>
 
       <div className="flex justify-center">
-        <Document file="/jornal-semanal.pdf" onLoadSuccess={({ numPages }) => setNumPages(numPages)}>
-          <Page pageNumber={pageNumber} scale={scale} />
-        </Document>
+        <PdfViewer
+          file="/jornal-semanal.pdf"
+          onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+          pageNumber={pageNumber}
+          scale={scale}
+        />
       </div>
 
       <div className="text-center text-sm">Página {pageNumber} de {numPages}</div>

@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import dynamic from "next/dynamic";
 import { getOfertasPeriodo } from "../../lib/ofertasDate";
 
-pdfjs.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjs.version}/pdf.worker.min.js`;
+const PdfViewer = dynamic(() => import("../../components/PdfViewer"), { ssr: false });
 
 export default function OfertasPage() {
   const { inicioSexta, fimQuinta } = getOfertasPeriodo();
@@ -31,9 +31,14 @@ export default function OfertasPage() {
 
       <div className="card p-4">
         <div className="flex justify-center">
-          <Document file="/jornal-semanal.pdf" onLoadSuccess={({ numPages }) => setNumPages(numPages)}>
-            <Page pageNumber={pageNumber} scale={scale} renderAnnotationLayer={false} renderTextLayer={false} />
-          </Document>
+          <PdfViewer
+            file="/jornal-semanal.pdf"
+            onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+            pageNumber={pageNumber}
+            scale={scale}
+            renderAnnotationLayer={false}
+            renderTextLayer={false}
+          />
         </div>
         <div className="mt-3 text-center text-sm text-slate-600">Página {pageNumber} de {numPages}</div>
       </div>

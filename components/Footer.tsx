@@ -1,15 +1,9 @@
 import Link from "next/link";
 
-const social = [
-  { label: "Instagram", href: "#" },
-  { label: "Facebook", href: "#" },
-  { label: "YouTube", href: "#" },
-];
-
 export default function Footer() {
   return (
     <footer className="mt-16 bg-gradient-to-b from-slate-900 via-slate-900 to-[#0b1328] text-slate-100">
-      <div className="container grid gap-10 py-12 md:grid-cols-4">
+      <div className="container grid gap-10 py-12 md:grid-cols-3">
         <div className="space-y-3 md:col-span-2">
           <div className="flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-white shadow-lg">
@@ -50,20 +44,10 @@ export default function Footer() {
           </ul>
         </div>
 
-        <div>
-          <div className="font-semibold text-white">Redes sociais</div>
-          <ul className="mt-3 space-y-2 text-sm text-slate-300">
-            {social.map((s) => (
-              <li key={s.label}>
-                <Link href={s.href}>{s.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </div>
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} Salina Supermercados. Todos os direitos reservados. Feito por <a className="text-secondary" href="https://github.com/deivid01" target="_blank" rel="noreferrer">Deivid Peres</a>.
+        © {new Date().getFullYear()} Salina Supermercados. Todos os direitos reservados. Feito por <a className="text-secondary" href="https://github.com/deivid01" target="_blank" rel="noreferrer">Deivid Peres</a> e Equipe de TI Salina Supermercados.
       </div>
     </footer>
   );
