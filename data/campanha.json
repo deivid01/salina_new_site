@@ -1,0 +1,20 @@
+{
+  "titulo": "Confira Nossa Campanha",
+  "subtitulo": "Campanha Especial",
+  "descricao": "Participe da nossa campanha especial e aproveite ofertas exclusivas para você e sua família. Mais economia, qualidade e benefícios para tornar suas compras ainda melhores.",
+  "ativa": true,
+  "campanhas": [
+    {
+      "id": "campanha-1",
+      "titulo": "COPA PREMIADA TRIEX",
+      "imagem": "/imgs/banner-slide3.jpg",
+      "hidden": false
+    },
+    {
+      "id": "campanha-2",
+      "titulo": "Campanha 2",
+      "imagem": "/imgs/banner-slide2.jpg",
+      "hidden": true
+    }
+  ]
+}
