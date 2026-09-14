@@ -1,258 +1,169 @@
-﻿import Link from "next/link";
-import { LINKS } from "../../lib/links";
-import { readFile } from "fs/promises";
-import path from "path";
+import { notFound } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { getCampanhaData } from '../../lib/server/campaign';
+import { logError } from '../../lib/server/errors';
+import { LINKS } from '../../lib/links';
 
-type CampanhaItem = {
-  id: string;
-  titulo: string;
-  imagem: string;
-  hidden: boolean;
-};
+export const dynamic = 'force-dynamic';
 
-type CampanhaData = {
-  titulo: string;
-  subtitulo: string;
-  descricao: string;
-  ativa: boolean;
-  campanhas: CampanhaItem[];
-};
+const benefits = [
+  {
+    title: 'Ofertas exclusivas',
+    description: 'Produtos selecionados com descontos especiais durante toda a campanha.',
+    icon: '🎁',
+    href: '/ofertas',
+    cta: 'Ver ofertas',
+  },
+  {
+    title: 'Receba no WhatsApp',
+    description: 'Acompanhe novidades, alertas e oportunidades direto no celular.',
+    icon: '💬',
+    href: LINKS.whatsappOfertas,
+    cta: 'Participar via WhatsApp',
+    external: true,
+  },
+  {
+    title: 'Clube Salina',
+    description: 'Vantagens especiais para associados do Clube Salina.',
+    icon: '⭐',
+    href: LINKS.clubeSalina,
+    cta: 'Conhecer benefícios',
+    external: true,
+  },
+];
 
 export const metadata = {
-  title: "Campanha | Salina Supermercados",
-  description: "Confira nossa campanha especial e aproveite ofertas exclusivas",
+  title: 'Campanha | Salina Supermercados',
+  description: 'Confira nossa campanha especial e aproveite ofertas exclusivas',
 };
 
-async function getCampanhaData(): Promise<CampanhaData> {
-  try {
-    const raw = await readFile(
-      path.join(process.cwd(), "data", "campanha.json"),
-      "utf-8"
-    );
-    const parsed = JSON.parse(raw);
-
-    const campanhas = Array.isArray(parsed?.campanhas)
-      ? parsed.campanhas
-      : [
-          parsed?.imagem1
-            ? {
-                id: "campanha-1",
-                titulo: "Campanha 1",
-                imagem: parsed.imagem1,
-                hidden: false,
-              }
-            : null,
-          parsed?.imagem2
-            ? {
-                id: "campanha-2",
-                titulo: "Campanha 2",
-                imagem: parsed.imagem2,
-                hidden: false,
-              }
-            : null,
-        ].filter(Boolean);
-
-    return {
-      titulo: parsed?.titulo || "Confira Nossa Campanha",
-      subtitulo: parsed?.subtitulo || "Campanha Especial",
-      descricao:
-        parsed?.descricao ||
-        "Participe da nossa campanha especial e aproveite ofertas exclusivas para você e sua família.",
-      ativa: typeof parsed?.ativa === "boolean" ? parsed.ativa : true,
-      campanhas,
-    };
-  } catch {
-    return {
-      titulo: "Confira Nossa Campanha",
-      subtitulo: "Campanha Especial",
-      descricao:
-        "Participe da nossa campanha especial e aproveite ofertas exclusivas para você e sua família.",
-      ativa: true,
-      campanhas: [
-        {
-          id: "campanha-1",
-          titulo: "Campanha 1",
-          imagem: "/imgs/banner-slide3.jpg",
-          hidden: false,
-        },
-        {
-          id: "campanha-2",
-          titulo: "Campanha 2",
-          imagem: "/imgs/banner-slide2.jpg",
-          hidden: false,
-        },
-      ],
-    };
-  }
-}
-
 export default async function CampanhaPage() {
-  const campanha = await getCampanhaData();
+  const campanha = await getCampanhaData().catch((error) => {
+    logError('campaign.page', error);
+    return null;
+  });
+  if (!campanha)
+    return (
+      <p role="alert" className="py-10 text-center text-gray-600">
+        Não foi possível carregar as campanhas. Tente novamente mais tarde.
+      </p>
+    );
   const campanhasVisiveis = campanha.campanhas.filter((item) => !item.hidden);
 
-  if (!campanha.ativa) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
-        <div className="text-5xl">🗓️</div>
-        <h1 className="text-2xl font-bold text-slate-800">Em breve!</h1>
-        <p className="text-slate-500 max-w-md">
-          Nossa próxima campanha está a caminho. Fique atento às novidades!
-        </p>
-        <Link href="/" className="btn btn-primary mt-2">
-          Voltar ao início
-        </Link>
-      </div>
-    );
-  }
+  if (!campanha.ativa) notFound();
 
   return (
-    <div className="space-y-10 pb-10">
-      <section className="card relative overflow-hidden">
-        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-accent/20 blur-3xl" aria-hidden />
-        <div className="relative space-y-6 px-6 py-8 md:px-10">
-          <span className="pill">{campanha.subtitulo}</span>
-          <h1 className="text-3xl font-bold text-slate-900 md:text-4xl">
-            {campanha.titulo}
-          </h1>
-          <p className="max-w-2xl text-base text-slate-600">
-            {campanha.descricao}
-          </p>
+    <div className="space-y-12 pb-10">
+      <section className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0 shadow-sm">
+        <div className="grid items-center gap-8 px-6 py-10 md:grid-cols-[1.1fr_0.9fr] md:px-10">
+          <div className="space-y-5">
+            <span className="inline-flex rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
+              {campanha.subtitulo}
+            </span>
+            <div className="space-y-4">
+              <h1 className="text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
+                {campanha.titulo}
+              </h1>
+              <p className="max-w-2xl text-lg text-gray-600">{campanha.descricao}</p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <a
+                href={LINKS.delivery}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary px-6 py-3"
+              >
+                Comprar online
+              </a>
+              <Link href="/jornal" className="btn btn-ghost px-6 py-3">
+                Ver jornal
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white p-3 shadow-xl">
+            <Image
+              src={campanhasVisiveis[0]?.imagem || '/imgs/banner-slide2.jpg'}
+              alt={campanhasVisiveis[0]?.titulo || 'Campanha Salina Supermercados'}
+              width={900}
+              height={420}
+              priority
+              className="h-auto w-full rounded-xl object-cover"
+            />
+          </div>
         </div>
       </section>
 
       {campanhasVisiveis.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2">
-          {campanhasVisiveis.map((item) => (
-            <div key={item.id} className="card overflow-hidden">
-              <img
-                src={item.imagem}
-                alt={item.titulo}
-                className="w-full h-auto"
-              />
-              <div className="px-4 py-3 text-sm font-semibold text-slate-700 border-t border-slate-100">
-                {item.titulo}
-              </div>
-            </div>
-          ))}
-        </div>
+        <section
+          className="animate-fade-in-up space-y-5 opacity-0"
+          style={{ animationDelay: '100ms' }}
+        >
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">Campanhas em destaque</h2>
+            <p className="mt-1 text-gray-600">
+              Veja as ações ativas e aproveite as condições especiais.
+            </p>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {campanhasVisiveis.map((item) => (
+              <article
+                key={item.id}
+                className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
+              >
+                <Image
+                  src={item.imagem}
+                  alt={item.titulo}
+                  width={900}
+                  height={420}
+                  className="h-auto w-full object-cover"
+                />
+                <div className="border-t border-gray-100 px-5 py-4">
+                  <h3 className="font-semibold text-gray-900">{item.titulo}</h3>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       ) : (
-        <div className="card p-10 text-center">
-          <h3 className="text-lg font-semibold text-slate-800">Nenhuma campanha visível no momento</h3>
-          <p className="text-sm text-slate-500 mt-2">
-            Em breve teremos novas campanhas para você.
-          </p>
+        <div className="animate-fade-in-up rounded-2xl border border-gray-100 bg-white p-10 text-center opacity-0 shadow-sm">
+          <h3 className="text-lg font-semibold text-gray-900">
+            Nenhuma campanha visível no momento
+          </h3>
+          <p className="mt-2 text-sm text-gray-600">Em breve teremos novas campanhas para você.</p>
         </div>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <div className="card space-y-5 p-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-            </svg>
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-slate-900">Ofertas Exclusivas</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Durante a campanha, você encontra produtos selecionados com descontos especiais
-              e promoções que só o Salina Supermercados pode oferecer.
-            </p>
-          </div>
-          <Link href="/ofertas" className="btn btn-primary inline-block">
-            Ver Ofertas
-          </Link>
-        </div>
-
-        <div className="card space-y-5 p-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary/10 text-secondary">
-            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-slate-900">Receba no WhatsApp</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Fique por dentro de todas as novidades da campanha! Receba ofertas e
-              promoções exclusivas direto no seu WhatsApp.
-            </p>
-          </div>
-          <a
-            href={LINKS.whatsappOfertas}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-primary inline-block"
-          >
-            Participar via WhatsApp
-          </a>
-        </div>
-
-        <div className="card space-y-5 p-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-slate-900">Clube Salina</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Associados do Clube Salina têm vantagens exclusivas durante a campanha.
-              Faça parte e aproveite benefícios especiais.
-            </p>
-          </div>
-          <a
-            href={LINKS.clubeSalina}
-            target="_blank"
-            rel="noreferrer"
-            className="btn btn-ghost inline-block"
-          >
-            Saiba Mais
-          </a>
-        </div>
-
-        <div className="card space-y-5 p-8">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold text-slate-900">Nossas Lojas</h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Visite qualquer uma das nossas unidades e aproveite a campanha.
-              Confira endereços e horários de funcionamento.
-            </p>
-          </div>
-          <Link href="/lojas" className="btn btn-ghost inline-block">
-            Ver Lojas
-          </Link>
-        </div>
-      </div>
-
-      <div className="card bg-gradient-to-br from-primary/5 to-secondary/5">
-        <div className="space-y-4 px-6 py-8 text-center md:px-10">
-          <h2 className="text-2xl font-bold text-slate-900">
-            Não perca esta oportunidade!
-          </h2>
-          <p className="mx-auto max-w-2xl text-slate-600">
-            Aproveite todas as vantagens da nossa campanha. Visite nossas lojas,
-            confira o jornal semanal de ofertas ou faça suas compras online com delivery.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <a
-              href={LINKS.delivery}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-primary"
+      <section
+        className="animate-fade-in-up grid gap-4 opacity-0 md:grid-cols-3"
+        style={{ animationDelay: '200ms' }}
+      >
+        {benefits.map((benefit) => {
+          const Comp = benefit.external ? 'a' : Link;
+          return (
+            <Comp
+              key={benefit.title}
+              href={benefit.href}
+              {...(benefit.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+              className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
             >
-              Comprar Online
-            </a>
-            <Link href="/jornal" className="btn btn-ghost">
-              Ver Jornal
-            </Link>
-          </div>
-        </div>
-      </div>
+              <div
+                className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-2xl transition-colors group-hover:bg-blue-100"
+                aria-hidden="true"
+              >
+                {benefit.icon}
+              </div>
+              <h2 className="text-lg font-bold text-gray-900">{benefit.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-gray-600">{benefit.description}</p>
+              <span className="mt-4 inline-flex font-medium text-blue-600 transition-colors group-hover:text-blue-800">
+                {benefit.cta} →
+              </span>
+            </Comp>
+          );
+        })}
+      </section>
     </div>
   );
 }

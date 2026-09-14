@@ -3,35 +3,56 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/prepare-pdf-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "start": "node scripts/start.mjs",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --conditions=react-server --import tsx --test tests/unit/*.test.ts",
+    "test:e2e": "node scripts/run-e2e.mjs",
+    "db:migrate": "node --conditions=react-server --import tsx scripts/migrate.ts",
+    "db:check": "node --conditions=react-server --import tsx scripts/check-db.ts",
+    "db:import-journal": "node --conditions=react-server --import tsx scripts/import-journal.ts",
+    "storage:cleanup": "node --conditions=react-server --import tsx scripts/cleanup-storage.ts",
+    "admin:hash": "node scripts/admin-hash.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0 <23 || >=24 <25"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
     "framer-motion": "^10.18.0",
     "jose": "^6.2.2",
-    "next": "latest",
-    "nodemailer": "^6.9.8",
-    "pdfjs-dist": "^3.11.174",
+    "next": "16.3.5",
+    "nodemailer": "9.1.1",
+    "pdfjs-dist": "^5.4.296",
+    "pg": "^8.23.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.51.5",
     "react-icons": "^5.5.0",
-    "react-pdf": "^7.7.1",
+    "react-pdf": "^10.4.1",
+    "server-only": "^0.0.1",
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@types/node": "^20.12.12",
-    "@types/nodemailer": "^7.0.5",
+    "@types/nodemailer": "^8.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^18.2.45",
     "autoprefixer": "^10.4.16",
-    "eslint": "^8.56.0",
-    "eslint-config-next": "^14.2.3",
-    "postcss": "^8.4.32",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "16.3.5",
+    "postcss": "8.5.28",
     "prettier": "^3.1.1",
     "tailwindcss": "^3.4.1",
+    "tsx": "^4.23.13",
     "typescript": "^5.6.3"
+  },
+  "overrides": {
+    "postcss": "8.5.28"
   }
 }

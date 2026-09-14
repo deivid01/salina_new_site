@@ -1,41 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
-import { jwtVerify } from "jose";
-
-const JWT_SECRET = new TextEncoder().encode(
-    process.env.JWT_SECRET || "CHANGE_ME"
-);
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyAdminToken } from './lib/adminAuth';
 
 export async function proxy(request: NextRequest) {
-    const { pathname } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
-    const isDashboard = pathname.startsWith("/adm/dashboard");
-    const isProtectedApi =
-        pathname.startsWith("/api/adm/upload-pdf") ||
-        pathname.startsWith("/api/adm/campanha");
+  const isDashboard = pathname.startsWith('/adm/dashboard');
+  const isProtectedApi =
+    pathname.startsWith('/api/adm/') && !['/api/adm/login', '/api/adm/logout'].includes(pathname);
 
-    if (isDashboard || isProtectedApi) {
-        const token = request.cookies.get("adm_token")?.value;
+  if (isDashboard || isProtectedApi) {
+    const token = request.cookies.get('adm_token')?.value;
 
-        if (!token) {
-            if (isProtectedApi) {
-                return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
-            }
-            return NextResponse.redirect(new URL("/adm", request.url));
-        }
-
-        try {
-            await jwtVerify(token, JWT_SECRET);
-        } catch {
-            if (isProtectedApi) {
-                return NextResponse.json({ error: "Token inválido" }, { status: 401 });
-            }
-            return NextResponse.redirect(new URL("/adm", request.url));
-        }
+    if (!token) {
+      if (isProtectedApi) {
+        return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
+      }
+      return NextResponse.redirect(new URL('/adm', request.url));
     }
 
-    return NextResponse.next();
+    try {
+      const isValidToken = await verifyAdminToken(token);
+
+      if (!isValidToken) {
+        throw new Error('Token invalido');
+      }
+    } catch {
+      if (isProtectedApi) {
+        return NextResponse.json({ error: 'Token inválido' }, { status: 401 });
+      }
+      return NextResponse.redirect(new URL('/adm', request.url));
+    }
+  }
+
+  return NextResponse.next();
 }
 
 export const config = {
-    matcher: ["/adm/dashboard/:path*", "/api/adm/:path*"],
+  matcher: ['/adm/dashboard/:path*', '/api/adm/:path*'],
 };

@@ -1,7 +1,11 @@
-"use client";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
+'use client';
+
+import Image from 'next/image';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+const lojas = ['Loja América', 'Loja Perimetral', 'Loja Boraceia', 'Loja Borborema'] as const;
 
 const schema = z.object({
   nome: z.string().min(3),
@@ -9,7 +13,7 @@ const schema = z.object({
   email: z.string().email(),
   telefone: z.string().min(8),
   cep: z.string().min(8),
-  loja: z.enum(["Loja América", "Loja Perimetral", "Loja Boraceia", "Loja Borborema"]),
+  loja: z.enum(lojas),
   setor: z.string().min(2),
   escolaridade: z.string(),
   primeiroEmprego: z.boolean().optional(),
@@ -19,8 +23,19 @@ const schema = z.object({
   autorizacaoDados: z.boolean(),
 });
 
+const benefits = [
+  { icon: '❤️', title: 'Ambiente acolhedor', description: 'Times próximos e rotina colaborativa.' },
+  { icon: '📈', title: 'Plano de carreira', description: 'Oportunidades para crescer com a rede.' },
+  { icon: '🏥', title: 'Bem-estar', description: 'Valorizamos segurança, inclusão e respeito.' },
+];
+
 export default function TrabalheConoscoPage() {
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<z.infer<typeof schema>>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    reset,
+  } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
   });
 
@@ -28,69 +43,181 @@ export default function TrabalheConoscoPage() {
     const form = e?.target as HTMLFormElement;
     const formData = new FormData(form);
 
-    const res = await fetch("/api/trabalhe-conosco", { method: "POST", body: formData });
+    const res = await fetch('/api/trabalhe-conosco', { method: 'POST', body: formData });
     if (res.ok) {
-      alert("Formulário enviado com sucesso!");
+      alert('Formulário enviado com sucesso!');
       reset();
     } else {
-      alert("Falha ao enviar. Tente novamente.");
+      alert('Falha ao enviar. Tente novamente.');
     }
   }
 
   return (
-    <div className="space-y-6 pb-8">
-      <section className="card p-6 space-y-3">
-        <p className="pill bg-primary/10 text-primary">Carreiras</p>
-        <h1 className="text-3xl font-bold text-slate-900">Trabalhe Conosco</h1>
-        <p className="text-slate-600">Faça parte do Salina: envie seu currículo, conte sua história e escolha a loja de interesse.</p>
+    <div className="space-y-10 pb-10">
+      <section className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0 shadow-sm">
+        <div className="grid items-center gap-8 px-6 py-10 md:grid-cols-[1fr_0.9fr] md:px-10">
+          <div className="space-y-5">
+            <span className="inline-flex rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
+              Carreiras
+            </span>
+            <div className="space-y-4">
+              <h1 className="text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
+                Trabalhe Conosco
+              </h1>
+              <p className="max-w-2xl text-lg text-gray-600">
+                Faça parte do Salina: envie seu currículo, conte sua história e escolha a loja de
+                interesse.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3">
+            {benefits.map((benefit) => (
+              <div
+                key={benefit.title}
+                className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
+              >
+                <div className="flex items-start gap-4">
+                  <span
+                    className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-xl"
+                    aria-hidden="true"
+                  >
+                    {benefit.icon}
+                  </span>
+                  <div>
+                    <h2 className="font-semibold text-gray-900">{benefit.title}</h2>
+                    <p className="mt-1 text-sm text-gray-600">{benefit.description}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="card grid grid-cols-1 gap-4 p-6 sm:grid-cols-2"
-        encType="multipart/form-data"
+      <section
+        className="animate-fade-in-up grid gap-6 opacity-0 lg:grid-cols-[1fr_340px]"
+        style={{ animationDelay: '100ms' }}
       >
-        <input className="input" placeholder="Nome completo" {...register("nome")} />
-        <input className="input" type="date" placeholder="Data de nascimento" {...register("nascimento")} />
-        <input className="input" type="email" placeholder="E-mail" {...register("email")} />
-        <input className="input" placeholder="Telefone" {...register("telefone")} />
-        <input className="input" placeholder="CEP" {...register("cep")} />
-        <select className="input" {...register("loja")}>
-          {["Loja América","Loja Perimetral","Loja Boraceia","Loja Borborema"].map(l => <option key={l} value={l}>{l}</option>)}
-        </select>
-        <input className="input" placeholder="Setor desejado" {...register("setor")} />
-        <input className="input" placeholder="Grau de escolaridade" {...register("escolaridade")} />
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" {...register("primeiroEmprego")} /> Primeiro emprego?</label>
-        <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" {...register("pcd")} /> PCD?</label>
-        <textarea className="input sm:col-span-2" rows={4} placeholder="Conte-nos sobre você" {...register("sobre")} />
-        <div className="sm:col-span-2 space-y-2">
-          <label className="label">Upload de currículo</label>
-          <input className="input" type="file" name="curriculo" accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-        </div>
-        <label className="flex items-center gap-2 sm:col-span-2 text-sm font-medium text-slate-700"><input type="checkbox" {...register("termos")} /> Aceite dos termos</label>
-        <label className="flex items-center gap-2 sm:col-span-2 text-sm font-medium text-slate-700"><input type="checkbox" {...register("autorizacaoDados")} /> Autorização de uso de dados</label>
-        <button className="btn btn-primary sm:col-span-2" type="submit">Enviar</button>
-        {Object.keys(errors).length > 0 && (
-          <div className="sm:col-span-2 text-sm text-red-600">Verifique os campos destacados.</div>
-        )}
-      </form>
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm md:p-8"
+          encType="multipart/form-data"
+        >
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold text-gray-900">Dados da candidatura</h2>
+            <p className="mt-2 text-gray-600">
+              Preencha os campos abaixo para enviar suas informações ao RH.
+            </p>
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="card flex items-center gap-4 p-4">
-          <img src="/imgs/QrcodeRH.webp" alt="QR Code RH" className="h-20 w-20 object-contain" />
-          <div>
-            <div className="text-lg font-semibold">Envie seu currículo</div>
-            <p className="text-sm text-slate-600">Use o QR Code para acessar o canal do RH.</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <input className="input" placeholder="Nome completo" {...register('nome')} />
+            <input
+              className="input"
+              type="date"
+              placeholder="Data de nascimento"
+              {...register('nascimento')}
+            />
+            <input className="input" type="email" placeholder="E-mail" {...register('email')} />
+            <input className="input" placeholder="Telefone" {...register('telefone')} />
+            <input className="input" placeholder="CEP" {...register('cep')} />
+            <select className="input" {...register('loja')}>
+              {lojas.map((loja) => (
+                <option key={loja} value={loja}>
+                  {loja}
+                </option>
+              ))}
+            </select>
+            <input className="input" placeholder="Setor desejado" {...register('setor')} />
+            <input
+              className="input"
+              placeholder="Grau de escolaridade"
+              {...register('escolaridade')}
+            />
+
+            <label className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3 text-sm font-medium text-gray-700">
+              <input type="checkbox" {...register('primeiroEmprego')} /> Primeiro emprego?
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3 text-sm font-medium text-gray-700">
+              <input type="checkbox" {...register('pcd')} /> PCD?
+            </label>
+
+            <textarea
+              className="input sm:col-span-2"
+              rows={5}
+              placeholder="Conte-nos sobre você"
+              {...register('sobre')}
+            />
+
+            <div className="space-y-2 sm:col-span-2">
+              <label className="label">Upload de currículo</label>
+              <input
+                className="input"
+                type="file"
+                name="curriculo"
+                accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 sm:col-span-2">
+              <input type="checkbox" {...register('termos')} /> Aceite dos termos
+            </label>
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 sm:col-span-2">
+              <input type="checkbox" {...register('autorizacaoDados')} /> Autorização de uso de
+              dados
+            </label>
+
+            <button className="btn btn-primary py-3 sm:col-span-2" type="submit">
+              Enviar candidatura
+            </button>
+
+            {Object.keys(errors).length > 0 && (
+              <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600 sm:col-span-2">
+                Verifique os campos destacados.
+              </div>
+            )}
           </div>
-        </div>
-        <div className="card flex items-center gap-4 p-4">
-          <img src="/imgs/pcd.png" alt="PCD" className="h-20 w-20 object-contain" />
-          <div>
-            <div className="text-lg font-semibold">Inclusão PCD</div>
-            <p className="text-sm text-slate-600">Valorizamos a diversidade e incentivamos candidaturas de PCD.</p>
+        </form>
+
+        <aside className="space-y-4">
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-4">
+              <Image
+                src="/imgs/QrcodeRH.webp"
+                alt="QR Code do canal de RH do Salina Supermercados"
+                width={96}
+                height={96}
+                className="h-24 w-24 rounded-xl object-contain"
+              />
+              <div>
+                <div className="text-lg font-semibold text-gray-900">Canal do RH</div>
+                <p className="mt-1 text-sm text-gray-600">
+                  Use o QR Code para acessar o canal do RH.
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+
+          <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="flex items-center gap-4">
+              <Image
+                src="/imgs/pcd.png"
+                alt="Ícone de inclusão PCD"
+                width={96}
+                height={96}
+                className="h-24 w-24 rounded-xl object-contain"
+              />
+              <div>
+                <div className="text-lg font-semibold text-gray-900">Inclusão PCD</div>
+                <p className="mt-1 text-sm text-gray-600">
+                  Valorizamos a diversidade e incentivamos candidaturas de PCD.
+                </p>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </section>
     </div>
   );
 }

@@ -25,6 +25,13 @@ yarn-error.log*
 # Local env files
 .env
 .env*.local
+.env.*
+!.env.example
+/.data/
+/test-results/
+/playwright-report/
+/tmp/
+/public/pdfjs/
 
 # Vercel
 .vercel

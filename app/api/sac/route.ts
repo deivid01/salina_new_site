@@ -1,33 +1,37 @@
-import { NextRequest, NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { NextRequest, NextResponse } from 'next/server';
+import { assertSameOrigin, limitedFormData } from '../../../lib/server/adminRequest';
+import { errorResponse } from '../../../lib/server/errors';
+import {
+  createMailTransport,
+  mailOptions,
+  contactField,
+  contactEmail,
+} from '../../../lib/server/mailer';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
-    try {
-        const form = await req.formData();
-        const nome = String(form.get("nome") || "");
-        const email = String(form.get("email") || "");
-        const telefone = String(form.get("telefone") || "");
-        const assunto = String(form.get("assunto") || "");
-        const mensagem = String(form.get("mensagem") || "");
+  try {
+    assertSameOrigin(req);
+    const form = await limitedFormData(req, 64 * 1024);
+    const nome = contactField(form, 'nome', 200, true);
+    const email = contactEmail(form);
+    const telefone = contactField(form, 'telefone', 200, false);
+    const assunto = contactField(form, 'assunto', 200, false);
+    const mensagem = contactField(form, 'mensagem', 10000, true);
 
-        const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT || 587),
-            secure: false,
-            auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-        });
+    const transporter = createMailTransport();
 
-        await transporter.sendMail({
-            from: `Site Salina <${process.env.SMTP_USER}>`,
-            to: process.env.SAC_EMAIL,
-            subject: `SAC - ${assunto}`,
-            replyTo: email,
-            text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nAssunto: ${assunto}\n\nMensagem:\n${mensagem}`,
-        });
+    await transporter.sendMail(
+      mailOptions('SAC_EMAIL', {
+        subject: `SAC - ${assunto}`,
+        replyTo: email,
+        text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nAssunto: ${assunto}\n\nMensagem:\n${mensagem}`,
+      }),
+    );
 
-        return NextResponse.json({ ok: true });
-    } catch (e) {
-        console.error(e);
-        return NextResponse.json({ ok: false }, { status: 500 });
-    }
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return errorResponse('sac.send', e);
+  }
 }

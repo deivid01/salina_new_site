@@ -1,47 +1,62 @@
-import { NextRequest, NextResponse } from "next/server";
-import nodemailer from "nodemailer";
+import { NextRequest, NextResponse } from 'next/server';
+import { assertSameOrigin, limitedFormData } from '../../../lib/server/adminRequest';
+import { errorResponse, AppError } from '../../../lib/server/errors';
+import {
+  createMailTransport,
+  mailOptions,
+  contactField,
+  contactEmail,
+} from '../../../lib/server/mailer';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
-    try {
-        const form = await req.formData();
-        const nome = String(form.get("nome") || "");
-        const email = String(form.get("email") || "");
-        const telefone = String(form.get("telefone") || "");
-        const loja = String(form.get("loja") || "");
-        const setor = String(form.get("setor") || "");
-        const escolaridade = String(form.get("escolaridade") || "");
-        const nascimento = String(form.get("nascimento") || "");
-        const primeiroEmprego = String(form.get("primeiroEmprego") || "");
-        const pcd = String(form.get("pcd") || "");
-        const sobre = String(form.get("sobre") || "");
-        const termos = String(form.get("termos") || "");
-        const autorizacaoDados = String(form.get("autorizacaoDados") || "");
-        const curriculo = form.get("curriculo") as File | null;
+  try {
+    assertSameOrigin(req);
+    const form = await limitedFormData(req, 5 * 1024 * 1024 + 64 * 1024);
+    const nome = contactField(form, 'nome', 200, true);
+    const email = contactEmail(form);
+    const telefone = contactField(form, 'telefone', 200, false);
+    const loja = contactField(form, 'loja', 200, false);
+    const setor = contactField(form, 'setor', 200, false);
+    const escolaridade = contactField(form, 'escolaridade', 200, false);
+    const nascimento = contactField(form, 'nascimento', 200, false);
+    const primeiroEmprego = contactField(form, 'primeiroEmprego', 200, false);
+    const pcd = contactField(form, 'pcd', 200, false);
+    const sobre = contactField(form, 'sobre', 10000, true);
+    const termos = contactField(form, 'termos', 200, false);
+    const autorizacaoDados = contactField(form, 'autorizacaoDados', 200, false);
+    const curriculo = form.get('curriculo');
 
-        const transporter = nodemailer.createTransport({
-            host: process.env.SMTP_HOST,
-            port: Number(process.env.SMTP_PORT || 587),
-            secure: false,
-            auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-        });
+    const transporter = createMailTransport();
 
-        const attachments = [] as any[];
-        if (curriculo) {
-            const arrayBuffer = await curriculo.arrayBuffer();
-            attachments.push({ filename: curriculo.name, content: Buffer.from(arrayBuffer) });
-        }
-
-        await transporter.sendMail({
-            from: `Site Salina <${process.env.SMTP_USER}>`,
-            to: process.env.RH_EMAIL,
-            subject: `Trabalhe Conosco - ${nome}`,
-            text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nNascimento: ${nascimento}\nLoja: ${loja}\nSetor: ${setor}\nEscolaridade: ${escolaridade}\nPrimeiro Emprego: ${primeiroEmprego}\nPCD: ${pcd}\nTermos: ${termos}\nAutorização: ${autorizacaoDados}\n\nSobre:\n${sobre}`,
-            attachments,
-        });
-
-        return NextResponse.json({ ok: true });
-    } catch (e) {
-        console.error(e);
-        return NextResponse.json({ ok: false }, { status: 500 });
+    const attachments: { filename: string; content: Buffer }[] = [];
+    if (curriculo instanceof File && curriculo.size > 0) {
+      const allowed = new Map([
+        ['application/pdf', /\.pdf$/i],
+        ['application/msword', /\.doc$/i],
+        ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', /\.docx$/i],
+      ]);
+      if (curriculo.size > 5 * 1024 * 1024 || !allowed.get(curriculo.type)?.test(curriculo.name)) {
+        throw new AppError(400, 'Envie um PDF, DOC ou DOCX de até 5 MB.');
+      }
+      const arrayBuffer = await curriculo.arrayBuffer();
+      attachments.push({
+        filename: curriculo.name.replaceAll('\\', '/').split('/').pop()!.slice(0, 200),
+        content: Buffer.from(arrayBuffer),
+      });
     }
+
+    await transporter.sendMail(
+      mailOptions('RH_EMAIL', {
+        subject: `Trabalhe Conosco - ${nome}`,
+        text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nNascimento: ${nascimento}\nLoja: ${loja}\nSetor: ${setor}\nEscolaridade: ${escolaridade}\nPrimeiro Emprego: ${primeiroEmprego}\nPCD: ${pcd}\nTermos: ${termos}\nAutorização: ${autorizacaoDados}\n\nSobre:\n${sobre}`,
+        attachments,
+      }),
+    );
+
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return errorResponse('careers.send', e);
+  }
 }

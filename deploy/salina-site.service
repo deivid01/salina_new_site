@@ -1,0 +1,29 @@
+# Template: replace CHANGE_ME paths and service identity before installation.
+[Unit]
+Description=Site Salina Supermercados
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=CHANGE_ME_SERVICE_USER
+Group=CHANGE_ME_SERVICE_GROUP
+WorkingDirectory=/CHANGE_ME_APP_ROOT
+Environment=NODE_ENV=production
+EnvironmentFile=/CHANGE_ME_CONFIG_ROOT/app.env
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/node /CHANGE_ME_APP_ROOT/scripts/start.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillMode=control-group
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/CHANGE_ME_STORAGE_ROOT /CHANGE_ME_APP_ROOT/.next/cache
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,101 @@
+import { randomBytes, scryptSync } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdtemp, mkdir, open } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import pg from 'pg';
+
+const require = createRequire(import.meta.url);
+const database = process.env.TEST_DATABASE_URL;
+if (!database || !new URL(database).pathname.endsWith('_test'))
+  throw new Error(
+    'TEST_DATABASE_URL deve apontar para um banco exclusivo com nome terminado em _test.',
+  );
+const salt = randomBytes(16);
+const password = randomBytes(24).toString('hex');
+const work = await mkdtemp(path.join(os.tmpdir(), 'salina-e2e-'));
+const origin = process.env.TEST_BASE_URL || 'http://127.0.0.1:43128';
+const env = {
+  ...process.env,
+  DATABASE_URL: database,
+  UPLOAD_DIR: path.join(work, 'uploads'),
+  APP_ORIGIN: origin,
+  JWT_SECRET: randomBytes(48).toString('hex'),
+  ADM_USERS: 'Administrador QA',
+  ADM_PASSWORD_HASH: `scrypt:${salt.toString('hex')}:${scryptSync(password, salt, 64).toString('hex')}`,
+  TEST_ADMIN_PASSWORD: password,
+  TEST_BASE_URL: origin,
+  HOST: '0.0.0.0',
+  PORT: new URL(origin).port,
+  NODE_ENV: 'production',
+};
+await mkdir('test-results', { recursive: true });
+const log = await open(path.join(work, 'server.log'), 'w');
+let server;
+function command(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { env, stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) =>
+      code === 0 ? resolve() : reject(new Error(`Comando falhou (código ${code}): ${args[0]}`)),
+    );
+  });
+}
+async function start() {
+  server = spawn(process.execPath, ['scripts/start.mjs'], {
+    env,
+    stdio: ['ignore', log.fd, log.fd],
+  });
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null)
+      throw new Error(
+        `Servidor encerrou durante inicialização. Consulte ${path.join(work, 'server.log')}.`,
+      );
+    try {
+      if ((await fetch(`${origin}/api/health?ready=1`)).ok) return;
+    } catch {
+      /* Server has not bound the port yet. */
+    }
+    await delay(250);
+  }
+  throw new Error(`Servidor não ficou pronto. Consulte ${path.join(work, 'server.log')}.`);
+}
+async function stop() {
+  if (!server || server.exitCode !== null) return;
+  const stopped = new Promise((resolve) => server.once('exit', resolve));
+  server.kill('SIGTERM');
+  await stopped;
+}
+
+try {
+  // Only this dedicated test database is reset. Never use a production database URL here.
+  const pool = new pg.Pool({ connectionString: database });
+  const { rows } = await pool.query("SELECT to_regclass('public.newspaper_editions') AS name");
+  if (rows[0].name)
+    await pool.query(
+      'TRUNCATE newspaper_editions, storage_garbage, admin_login_attempts, site_content',
+    );
+  await pool.end();
+  await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
+  await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
+  await start();
+  await command([require.resolve('@playwright/test/cli'), 'test']);
+  const before = await (await fetch(`${origin}/api/jornal/atual/pdf`)).arrayBuffer();
+  await stop();
+  await start();
+  const afterResponse = await fetch(`${origin}/api/jornal/atual/pdf`);
+  const after = await afterResponse.arrayBuffer();
+  if (!afterResponse.ok || !Buffer.from(before).equals(Buffer.from(after)))
+    throw new Error('PDF mudou ou desapareceu após reinício.');
+  console.log('Persistência após reinício: PDF idêntico.');
+  console.log(`Arquivos de teste: ${work}`);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  await stop();
+  await log.close();
+}

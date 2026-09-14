@@ -7,23 +7,62 @@
 @tailwind utilities;
 
 :root {
-  --color-primary: #284C97;
-  --color-secondary: #1DAAE7;
-  --color-accent: #E02D30;
+  --color-primary: #284c97;
+  --color-secondary: #1daae7;
+  --color-accent: #e02d30;
   --surface: #0f172a;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
-  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
-  background: radial-gradient(circle at 20% 20%, rgba(40, 76, 151, 0.08), transparent 32%),
-    radial-gradient(circle at 80% 0%, rgba(29, 170, 231, 0.10), transparent 28%),
-    #f7f9fc;
+  font-family:
+    'Manrope',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(40, 76, 151, 0.08), transparent 32%),
+    radial-gradient(circle at 80% 0%, rgba(29, 170, 231, 0.1), transparent 28%), #f7f9fc;
 }
 
-a { @apply text-secondary transition-colors hover:text-primary; }
+a {
+  @apply text-secondary transition-colors hover:text-primary;
+}
 
-.container { @apply mx-auto max-w-6xl px-4; }
+.container {
+  @apply mx-auto max-w-6xl px-4;
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 500ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-fade-in-up {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
 
 @layer components {
   .card {
@@ -33,10 +72,18 @@ a { @apply text-secondary transition-colors hover:text-primary; }
     @apply inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 font-semibold transition-transform duration-150;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2;
   }
-  .btn-primary { @apply bg-primary text-white shadow hover:translate-y-[-1px] hover:shadow-lg hover:text-white hover:bg-primary; }
-  .btn-ghost { @apply bg-white text-slate-900 border border-slate-200 hover:translate-y-[-1px]; }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-40;
+    transform: none;
+  }
+  .btn-primary {
+    @apply bg-blue-600 text-white shadow hover:scale-[1.02] hover:bg-blue-800 hover:text-white hover:shadow-lg;
+  }
+  .btn-ghost {
+    @apply bg-white text-slate-900 border border-slate-200 hover:scale-[1.02] hover:border-blue-600 hover:text-blue-600;
+  }
 
   .input {
     @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-inner shadow-slate-100 focus:border-primary focus:outline-none;
