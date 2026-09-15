@@ -10,7 +10,7 @@
     "start": "node scripts/start.mjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --conditions=react-server --import tsx --test tests/unit/*.test.ts",
+    "test": "node --conditions=react-server --import tsx --test tests/unit/*.test.*",
     "test:e2e": "node scripts/run-e2e.mjs",
     "db:migrate": "node --conditions=react-server --import tsx scripts/migrate.ts",
     "db:check": "node --conditions=react-server --import tsx scripts/check-db.ts",
