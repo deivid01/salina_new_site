@@ -101,7 +101,17 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-gray-300">
-        © 2026 Salina Supermercados. Todos os direitos reservados.
+        <p>© 2026 Salina Supermercados. Todos os direitos reservados.</p>
+        <p className="mt-2">
+          <a
+            href="https://github.com/deivid01"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block rounded-sm text-gray-300 transition-colors hover:text-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+          >
+            Feito por Deivid Peres
+          </a>
+        </p>
       </div>
     </footer>
   );
