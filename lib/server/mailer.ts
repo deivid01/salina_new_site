@@ -8,26 +8,26 @@ import { logEvent, safeErrorCode } from './logging';
 
 const unavailableMessage = 'Não foi possível enviar agora. Tente novamente mais tarde.';
 
-function configurationError() {
+function configurationError(env: Record<string, string | undefined> = process.env) {
   logEvent('error', 'mail.configuration.unavailable', {
     errorCode: 'MAIL_NOT_CONFIGURED',
-    mailConfiguration: mailConfiguration(),
+    mailConfiguration: mailConfiguration(env),
   });
   return new AppError(503, unavailableMessage, 'MAIL_NOT_CONFIGURED');
 }
 
-export function createMailTransport() {
-  const { valid } = mailConfiguration();
+export function createMailTransport(env: Record<string, string | undefined> = process.env) {
+  const { valid } = mailConfiguration(env);
   if (!valid.SMTP_HOST || !valid.SMTP_PORT || !valid.SMTP_USER || !valid.SMTP_PASS) {
-    throw configurationError();
+    throw configurationError(env);
   }
-  const port = Number(process.env.SMTP_PORT || 587);
+  const port = Number(env.SMTP_PORT || 587);
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    host: env.SMTP_HOST,
     port,
     secure: port === 465,
     requireTLS: port !== 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     disableFileAccess: true,
     disableUrlAccess: true,
     connectionTimeout: 10000,
@@ -65,41 +65,59 @@ export async function sendContactMail(
       throw new AppError(503, unavailableMessage, 'SMTP_SEND_FAILED');
     }
   } catch (error) {
-    if (error instanceof AppError) throw error;
-    const failure = error as { code?: unknown; responseCode?: unknown } | null;
-    // Nodemailer's transport can close before its SMTP connection supplies a code.
-    const smtpCode = safeErrorCode(
-      !failure?.code &&
-        error instanceof Error &&
-        ['Connection closed', 'Unexpected socket close'].includes(error.message)
-        ? 'ECONNECTION'
-        : failure?.code,
-    );
-    const errorCode =
-      smtpCode === 'EAUTH'
-        ? 'SMTP_AUTH_FAILED'
-        : [
-              'ECONNECTION',
-              'ECONNREFUSED',
-              'ECONNRESET',
-              'ETIMEDOUT',
-              'ESOCKET',
-              'ETLS',
-              'EDNS',
-              'ENOTFOUND',
-              'EAI_AGAIN',
-              'EREQUIRETLS',
-            ].includes(smtpCode)
-          ? 'SMTP_CONNECTION_FAILED'
-          : smtpCode === 'INTERNAL_ERROR'
-            ? 'INTERNAL_ERROR'
-            : 'SMTP_SEND_FAILED';
-    throw new AppError(errorCode === 'INTERNAL_ERROR' ? 500 : 503, unavailableMessage, errorCode, {
-      smtpCode,
-      smtpStatus: typeof failure?.responseCode === 'number' ? failure.responseCode : undefined,
-    });
+    throw mailFailure(error);
   } finally {
     transport.close();
+  }
+}
+
+function mailFailure(error: unknown) {
+  if (error instanceof AppError) throw error;
+  const failure = error as { code?: unknown; responseCode?: unknown } | null;
+  // Nodemailer's transport can close before its SMTP connection supplies a code.
+  const smtpCode = safeErrorCode(
+    !failure?.code &&
+      error instanceof Error &&
+      ['Connection closed', 'Unexpected socket close'].includes(error.message)
+      ? 'ECONNECTION'
+      : failure?.code,
+  );
+  const errorCode =
+    smtpCode === 'EAUTH'
+      ? 'SMTP_AUTH_FAILED'
+      : [
+            'ECONNECTION',
+            'ECONNREFUSED',
+            'ECONNRESET',
+            'ETIMEDOUT',
+            'ESOCKET',
+            'ETLS',
+            'EDNS',
+            'ENOTFOUND',
+            'EAI_AGAIN',
+            'EREQUIRETLS',
+          ].includes(smtpCode)
+        ? 'SMTP_CONNECTION_FAILED'
+        : smtpCode === 'INTERNAL_ERROR'
+          ? 'INTERNAL_ERROR'
+          : 'SMTP_SEND_FAILED';
+  return new AppError(errorCode === 'INTERNAL_ERROR' ? 500 : 503, unavailableMessage, errorCode, {
+    smtpCode,
+    smtpStatus: typeof failure?.responseCode === 'number' ? failure.responseCode : undefined,
+  });
+}
+
+export async function verifyMailConnection(env: Record<string, string | undefined> = process.env) {
+  let transport: ReturnType<typeof createMailTransport> | undefined;
+  try {
+    transport = createMailTransport(env);
+    await transport.verify();
+    return { ok: true as const };
+  } catch (error) {
+    const failure = error instanceof AppError ? error : mailFailure(error);
+    return { ok: false as const, errorCode: failure.code, ...failure.diagnostics };
+  } finally {
+    transport?.close();
   }
 }
 

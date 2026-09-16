@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { mailConfiguration } from '../lib/server/mailConfiguration';
 import { sanitizeLog } from '../lib/server/logging';
+import { verifyMailConnection } from '../lib/server/mailer';
 
 type CommandResult = { ok: boolean; stdout: string };
 type Runner = (command: string, args: string[]) => CommandResult;
@@ -26,13 +27,13 @@ function run(command: string, args: string[]): CommandResult {
   }
 }
 
-export function sanitizedJournal(output: string, mailOnly = false) {
+export function sanitizedJournal(output: string, mailOnly = false, jsonl = false) {
   const entries = [];
   let omitted = 0;
   for (const line of output.split('\n').filter(Boolean)) {
     try {
       const journal = JSON.parse(line);
-      const original = JSON.parse(journal.MESSAGE);
+      const original = jsonl ? journal : JSON.parse(journal.MESSAGE);
       const entry = sanitizeLog(
         original.event
           ? original
@@ -56,9 +57,35 @@ export function sanitizedJournal(output: string, mailOnly = false) {
   return { entries, omitted };
 }
 
-async function health(endpoint: string, fetcher: typeof fetch) {
+function logTail(file: string) {
+  if (!path.isAbsolute(file)) throw new Error('LOG_FILE deve ser absoluto.');
+  const fd = openSync(file, 'r');
   try {
-    const response = await fetcher(`http://127.0.0.1:43127/api/health${endpoint}`, {
+    const size = fstatSync(fd).size;
+    const start = Math.max(0, size - 256 * 1024);
+    const buffer = Buffer.alloc(size - start);
+    const count = readSync(fd, buffer, 0, buffer.length, start);
+    const lines = buffer.subarray(0, count).toString('utf8').split('\n');
+    if (start) lines.shift();
+    return lines.filter(Boolean).slice(-200).join('\n');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+async function health(origin: string | undefined, endpoint: string, fetcher: typeof fetch) {
+  try {
+    const url = new URL(origin || '');
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    )
+      throw new Error('APP_ORIGIN inválido.');
+    const response = await fetcher(`${url.origin}/api/health${endpoint}`, {
       signal: AbortSignal.timeout(5000),
       redirect: 'error',
     });
@@ -80,6 +107,9 @@ export async function collectDiagnostics({
   fetcher = fetch,
   readEnvironment = (pid: string) => readFileSync(`/proc/${pid}/environ`, 'utf8'),
   env = process.env,
+  systemdPresent = existsSync('/run/systemd/system'),
+  readLog = logTail,
+  verifyMail = verifyMailConnection,
 }: {
   mailOnly?: boolean;
   platform?: NodeJS.Platform;
@@ -87,6 +117,9 @@ export async function collectDiagnostics({
   fetcher?: typeof fetch;
   readEnvironment?: (pid: string) => string;
   env?: Record<string, string | undefined>;
+  systemdPresent?: boolean;
+  readLog?: (file: string) => string;
+  verifyMail?: typeof verifyMailConnection;
 } = {}) {
   const projectRoot = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
   // Permit this checkout for a sudo diagnostic without changing global Git configuration.
@@ -103,11 +136,11 @@ export async function collectDiagnostics({
       ? runner('cmd.exe', ['/d', '/s', '/c', 'npm --version'])
       : runner('npm', ['--version']);
   const service =
-    platform === 'linux'
+    platform === 'linux' && systemdPresent && !env.PASSENGER_APP_ENV
       ? runner('systemctl', [
           'show',
           'salina-site.service',
-          '--property=ActiveState,SubState,MainPID,Result',
+          '--property=LoadState,ActiveState,SubState,MainPID,Result',
         ])
       : { ok: false, stdout: '' };
   const properties = Object.fromEntries(
@@ -119,9 +152,10 @@ export async function collectDiagnostics({
         return [line.slice(0, index), line.slice(index + 1)];
       }),
   );
+  const systemd = service.ok && properties.LoadState === 'loaded';
   let environment: Record<string, string | undefined> = env;
   let environmentSource = 'ambiente_do_comando';
-  if (service.ok && /^[1-9]\d*$/.test(properties.MainPID || '')) {
+  if (systemd && /^[1-9]\d*$/.test(properties.MainPID || '')) {
     try {
       environment = Object.fromEntries(
         readEnvironment(properties.MainPID)
@@ -137,21 +171,36 @@ export async function collectDiagnostics({
       environmentSource = 'ambiente_do_comando_sem_acesso_ao_processo';
     }
   }
-  const journal =
-    platform === 'linux'
-      ? runner('journalctl', [
-          '-u',
-          'salina-site.service',
-          '-n',
-          '200',
-          '--no-pager',
-          '-o',
-          'json',
-          '--output-fields=MESSAGE',
-        ])
-      : { ok: false, stdout: '' };
-  const listening =
-    platform === 'linux' ? runner('ss', ['-ltnH', 'sport = :43127']) : { ok: false, stdout: '' };
+  const journal = systemd
+    ? runner('journalctl', [
+        '-u',
+        'salina-site.service',
+        '-n',
+        '200',
+        '--no-pager',
+        '-o',
+        'json',
+        '--output-fields=MESSAGE',
+      ])
+    : { ok: false, stdout: '' };
+  const listening = systemd ? runner('ss', ['-ltnH', 'sport = :43127']) : { ok: false, stdout: '' };
+  let fileLog = {
+    configured: Boolean(environment.LOG_FILE),
+    available: false,
+    ...sanitizedJournal('', mailOnly, true),
+  };
+  if (environment.LOG_FILE) {
+    try {
+      fileLog = {
+        configured: true,
+        available: true,
+        ...sanitizedJournal(readLog(environment.LOG_FILE), mailOnly, true),
+      };
+    } catch {
+      /* Optional file may not exist yet or may be inaccessible to this account. */
+    }
+  }
+  const origin = environment.APP_ORIGIN || (systemd ? 'http://127.0.0.1:43127' : undefined);
   const serviceState = [
     'active',
     'inactive',
@@ -167,24 +216,30 @@ export async function collectDiagnostics({
     commit: /^[0-9a-f]{40}$/.test(commit.stdout.trim()) ? commit.stdout.trim() : 'unavailable',
     node: process.version,
     npm: /^\d+\.\d+\.\d+$/.test(npm.stdout.trim()) ? npm.stdout.trim() : 'unavailable',
-    systemd: { available: service.ok, state: serviceState },
+    mode: systemd ? 'systemd' : 'cpanel/non-systemd',
+    systemd: { available: systemd, state: serviceState },
     port43127: {
       available: listening.ok,
       listening: listening.ok ? Boolean(listening.stdout.trim()) : null,
     },
-    health: await health('', fetcher),
-    readiness: await health('?ready=1', fetcher),
-    mail: { source: environmentSource, ...mailConfiguration(environment) },
+    health: await health(origin, '', fetcher),
+    readiness: await health(origin, '?ready=1', fetcher),
+    mail: {
+      source: environmentSource,
+      ...mailConfiguration(environment),
+      ...(mailOnly ? { connectivity: await verifyMail(environment) } : {}),
+    },
     journal: { available: journal.ok, ...sanitizedJournal(journal.stdout, mailOnly) },
-    guidance:
-      platform === 'linux'
-        ? 'Para ler o processo e o journal com as permissões necessárias: sudo /usr/bin/npm run diagnostics (ou diagnostics:mail). Linhas não estruturadas são omitidas.'
-        : 'systemd/journald indisponíveis nesta plataforma; execute também na VM Ubuntu.',
+    fileLog,
+    guidance: systemd
+      ? 'Para ler o processo e o journal com as permissões necessárias: sudo /usr/bin/npm run diagnostics (ou diagnostics:mail). Linhas não estruturadas são omitidas.'
+      : 'Health usa APP_ORIGIN. Consulte LOG_FILE e os logs do Passenger no painel. Linhas não estruturadas são omitidas; SMTP verify não comprova entrega de e-mail.',
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  collectDiagnostics({ mailOnly: process.argv.includes('--mail') })
+  import('./env')
+    .then(() => collectDiagnostics({ mailOnly: process.argv.includes('--mail') }))
     .then((result) => console.log(JSON.stringify(result, null, 2)))
     .catch(() => {
       console.error('Não foi possível coletar os diagnósticos. Nenhuma saída bruta foi exibida.');

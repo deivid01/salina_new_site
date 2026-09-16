@@ -51,6 +51,7 @@ test('diagnóstico filtra mensagens, stacks, campos extras e logs antigos sem co
 test('coleta Linux usa estado systemd, ambiente do processo e saúde; exibe somente booleanos SMTP', async () => {
   const result = await collectDiagnostics({
     platform: 'linux',
+    systemdPresent: true,
     env: {},
     runner: (command) => ({
       ok: true,
@@ -60,7 +61,7 @@ test('coleta Linux usa estado systemd, ambiente do processo e saúde; exibe some
           : command === 'npm'
             ? '11.19.1'
             : command === 'systemctl'
-              ? 'ActiveState=active\nSubState=running\nMainPID=42\nResult=success'
+              ? 'LoadState=loaded\nActiveState=active\nSubState=running\nMainPID=42\nResult=success'
               : command === 'ss'
                 ? 'LISTEN 0 511 0.0.0.0:43127'
                 : JSON.stringify({

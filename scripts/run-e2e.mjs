@@ -44,7 +44,10 @@ function command(args) {
   });
 }
 async function start() {
-  server = spawn(process.execPath, ['scripts/start.mjs'], {
+  const startup = process.argv.includes('--cpanel')
+    ? ['--require', './tests/fixtures/passenger.cjs', 'app.js']
+    : ['scripts/start.mjs'];
+  server = spawn(process.execPath, startup, {
     env,
     stdio: ['ignore', log.fd, log.fd],
   });
@@ -91,6 +94,30 @@ try {
   if (!afterResponse.ok || !Buffer.from(before).equals(Buffer.from(after)))
     throw new Error('PDF mudou ou desapareceu após reinício.');
   console.log('Persistência após reinício: PDF idêntico.');
+  if (process.argv.includes('--cpanel')) {
+    await stop();
+    env.APP_ORIGIN = 'https://homolog.example.invalid';
+    await start();
+    const redirect = await fetch(`${origin}/adm/dashboard`, {
+      redirect: 'manual',
+      headers: { 'X-Forwarded-Proto': 'http' },
+    });
+    // Next can return a same-origin relative Location; the browser keeps the public HTTPS origin.
+    if (
+      redirect.status !== 307 ||
+      new URL(redirect.headers.get('location') || '', env.APP_ORIGIN).href !==
+        `${env.APP_ORIGIN}/adm`
+    )
+      throw new Error('Redirecionamento Passenger não preservou a origem HTTPS pública.');
+    const login = await fetch(`${origin}/api/adm/login`, {
+      method: 'POST',
+      headers: { Origin: env.APP_ORIGIN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: env.ADM_USERS, password }),
+    });
+    if (!login.ok || !/;\s*Secure(?:;|$)/i.test(login.headers.get('set-cookie') || ''))
+      throw new Error('Login Passenger com origem HTTPS não definiu cookie Secure.');
+    console.log('Origem HTTPS: redirecionamento público e cookie Secure aprovados.');
+  }
   console.log(`Arquivos de teste: ${work}`);
 } catch (error) {
   console.error(error.message);

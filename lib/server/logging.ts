@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { appendFile } from 'node:fs';
+import path from 'node:path';
 import { MAIL_VARIABLES, type mailConfiguration } from './mailConfiguration';
 
 export type RequestContext = { requestId: string; route: string; method: string };
@@ -36,6 +38,7 @@ const operations = [
 ];
 const events = new Set([
   'application.starting',
+  'logging.file.failed',
   'mail.configuration.unavailable',
   ...operations,
   ...operations.flatMap((operation) =>
@@ -165,4 +168,36 @@ export function logEvent(level: 'info' | 'warn' | 'error', event: string, fields
   if (level === 'error') console.error(line);
   else if (level === 'warn') console.warn(line);
   else console.info(line);
+  writeLogFile(line);
+}
+
+let fileFailureReported = false;
+function writeLogFile(line: string) {
+  const file = process.env.LOG_FILE;
+  if (!file) return;
+  const failed = () => {
+    if (fileFailureReported) return;
+    fileFailureReported = true;
+    // Do not recurse into the optional sink or disclose the path/error from the filesystem.
+    console.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        level: 'error',
+        event: 'logging.file.failed',
+      }),
+    );
+  };
+  const relative = path.relative(process.cwd(), file);
+  if (
+    !path.isAbsolute(file) ||
+    !relative ||
+    (!relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+  ) {
+    failed();
+    return;
+  }
+  appendFile(/*turbopackIgnore: true*/ file, `${line}\n`, { mode: 0o600 }, (error) => {
+    if (error) failed();
+    else fileFailureReported = false;
+  });
 }

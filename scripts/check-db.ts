@@ -2,11 +2,17 @@ import './env';
 import { getPool } from '../lib/server/db';
 import { logError } from '../lib/server/errors';
 
-getPool()
-  .query('SELECT 1 FROM newspaper_editions LIMIT 1')
-  .then(() => console.log('PostgreSQL conectado; schema do jornal disponível.'))
-  .catch((error) => {
-    logError('database.check', error);
-    process.exitCode = 1;
-  })
-  .finally(() => getPool().end());
+async function check() {
+  const pool = getPool();
+  try {
+    await pool.query('SELECT 1');
+    console.log('PostgreSQL conectado e autenticado. Execute db:migrate para preparar o schema.');
+  } finally {
+    await pool.end();
+  }
+}
+
+check().catch((error) => {
+  logError('database.check', error);
+  process.exitCode = 1;
+});
