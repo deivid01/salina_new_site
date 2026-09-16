@@ -3,22 +3,38 @@ import nodemailer from 'nodemailer';
 import type Mail from 'nodemailer/lib/mailer';
 import { z } from 'zod';
 import { AppError } from './errors';
+import { mailConfiguration } from './mailConfiguration';
+import { logEvent, safeErrorCode } from './logging';
+
+const unavailableMessage = 'Não foi possível enviar agora. Tente novamente mais tarde.';
+
+function configurationError() {
+  logEvent('error', 'mail.configuration.unavailable', {
+    errorCode: 'MAIL_NOT_CONFIGURED',
+    mailConfiguration: mailConfiguration(),
+  });
+  return new AppError(503, unavailableMessage, 'MAIL_NOT_CONFIGURED');
+}
 
 export function createMailTransport() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    throw new AppError(503, 'O envio de e-mail ainda não está configurado.', 'SMTP_NOT_CONFIGURED');
+  const { valid } = mailConfiguration();
+  if (!valid.SMTP_HOST || !valid.SMTP_PORT || !valid.SMTP_USER || !valid.SMTP_PASS) {
+    throw configurationError();
   }
   const port = Number(process.env.SMTP_PORT || 587);
   return nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port,
     secure: port === 465,
+    requireTLS: port !== 465,
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
     disableFileAccess: true,
     disableUrlAccess: true,
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 30000,
+    logger: false,
+    debug: false,
   });
 }
 
@@ -28,27 +44,77 @@ export function mailOptions(
 ): Mail.Options {
   const to = process.env[destination];
   if (!to || !z.string().email().safeParse(to).success) {
-    throw new AppError(
-      503,
-      'O destinatário do formulário ainda não está configurado.',
-      'SMTP_NOT_CONFIGURED',
-    );
+    throw configurationError();
   }
   return { ...options, from: { name: 'Site Salina', address: process.env.SMTP_USER || '' }, to };
 }
 
+export async function sendContactMail(
+  destination: 'SAC_EMAIL' | 'RH_EMAIL',
+  options: Mail.Options,
+) {
+  const message = mailOptions(destination, options);
+  const transport = createMailTransport();
+  try {
+    const result = await transport.sendMail(message);
+    if (
+      !Array.isArray(result.accepted) ||
+      result.accepted.length === 0 ||
+      result.rejected?.length
+    ) {
+      throw new AppError(503, unavailableMessage, 'SMTP_SEND_FAILED');
+    }
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    const failure = error as { code?: unknown; responseCode?: unknown } | null;
+    // Nodemailer's transport can close before its SMTP connection supplies a code.
+    const smtpCode = safeErrorCode(
+      !failure?.code &&
+        error instanceof Error &&
+        ['Connection closed', 'Unexpected socket close'].includes(error.message)
+        ? 'ECONNECTION'
+        : failure?.code,
+    );
+    const errorCode =
+      smtpCode === 'EAUTH'
+        ? 'SMTP_AUTH_FAILED'
+        : [
+              'ECONNECTION',
+              'ECONNREFUSED',
+              'ECONNRESET',
+              'ETIMEDOUT',
+              'ESOCKET',
+              'ETLS',
+              'EDNS',
+              'ENOTFOUND',
+              'EAI_AGAIN',
+              'EREQUIRETLS',
+            ].includes(smtpCode)
+          ? 'SMTP_CONNECTION_FAILED'
+          : smtpCode === 'INTERNAL_ERROR'
+            ? 'INTERNAL_ERROR'
+            : 'SMTP_SEND_FAILED';
+    throw new AppError(errorCode === 'INTERNAL_ERROR' ? 500 : 503, unavailableMessage, errorCode, {
+      smtpCode,
+      smtpStatus: typeof failure?.responseCode === 'number' ? failure.responseCode : undefined,
+    });
+  } finally {
+    transport.close();
+  }
+}
+
 export function contactField(form: FormData, name: string, max = 200, required = false) {
   const value = form.get(name);
-  if (value instanceof File) throw new AppError(400, 'Campo de texto inválido.');
+  if (value instanceof File) throw new AppError(400, 'Campo de texto inválido.', 'INVALID_FORM');
   const text = String(value || '').trim();
   if (text.length > max || (required && !text))
-    throw new AppError(400, 'Confira os campos do formulário.');
+    throw new AppError(400, 'Confira os campos do formulário.', 'INVALID_FORM');
   return text;
 }
 
 export function contactEmail(form: FormData) {
   const value = contactField(form, 'email', 254, true);
   if (!z.string().email().safeParse(value).success)
-    throw new AppError(400, 'Informe um e-mail válido.');
+    throw new AppError(400, 'Informe um e-mail válido.', 'INVALID_FORM');
   return value;
 }

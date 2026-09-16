@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { LINKS } from '../lib/links';
+import { STORES } from '../lib/stores';
 
 const offers = [
   {
@@ -52,45 +53,6 @@ const benefits = [
   { icon: '❤️', text: 'Vale-alimentação' },
   { icon: '📈', text: 'Plano de carreira' },
   { icon: '🏥', text: 'Saúde e bem-estar' },
-];
-
-const lojas = [
-  {
-    name: 'América',
-    image: '/imgs/banner-slide1.webp',
-    address: 'Av. José Antônio Marrone, 464 - Jardim América, Ibitinga/SP',
-    hours: 'Seg-Sáb: 07:30 às 21h',
-    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Avenida José Antônio Marrone, 464 - Jardim América, Ibitinga/SP',
-    )}`,
-  },
-  {
-    name: 'Perimetral',
-    image: '/imgs/banner-slide2.jpg',
-    address: 'Av. Wilson Pinheiro, 327 - Terras de São Joaquim II, Ibitinga/SP',
-    hours: 'Seg-Sáb: 07:30 às 21h',
-    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Avenida Wilson Pinheiro, 327 - Terras de São Joaquim II, Ibitinga/SP',
-    )}`,
-  },
-  {
-    name: 'Boraceia',
-    image: '/imgs/banner-slide3.jpg',
-    address: 'Rua José Nunes do Amaral, 463 - Centro, Boraceia/SP',
-    hours: 'Seg-Sáb: 07:30 às 21h',
-    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Rua José Nunes do Amaral, 463 - Centro, Boraceia/SP',
-    )}`,
-  },
-  {
-    name: 'Borborema',
-    image: '/imgs/delivery.png',
-    address: 'Av. Nicolau Pizzolante, 614 - Centro, Borborema/SP',
-    hours: 'Dom: 07:30 às 14h',
-    map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      'Avenida Nicolau Pizzolante, 614 - Centro, Borborema/SP',
-    )}`,
-  },
 ];
 
 export default function HomePage() {
@@ -281,17 +243,17 @@ export default function HomePage() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-          {lojas.map((loja) => (
+          {STORES.map((loja) => (
             <article
               key={loja.name}
               className="group overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
             >
-              <Image
-                src={loja.image}
-                alt={`Imagem ilustrativa da loja ${loja.name}`}
-                width={420}
-                height={300}
-                className="h-32 w-full object-cover"
+              <iframe
+                src={loja.embed}
+                title={`Mapa da loja ${loja.name}`}
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                className="h-32 w-full border-0"
               />
               <div className="space-y-3 p-4">
                 <div>

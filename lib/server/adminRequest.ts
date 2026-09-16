@@ -19,7 +19,7 @@ export async function requireAdmin(request: NextRequest, mutation = false) {
 
 export async function limitedFormData(request: Request, limit: number) {
   return (await limitedRequest(request, limit)).formData().catch(() => {
-    throw new AppError(400, 'Formulário inválido.');
+    throw new AppError(400, 'Formulário inválido.', 'INVALID_FORM');
   });
 }
 

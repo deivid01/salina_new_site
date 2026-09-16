@@ -4,8 +4,9 @@ import Image from 'next/image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { STORES } from '../../lib/stores';
 
-const lojas = ['Loja América', 'Loja Perimetral', 'Loja Boraceia', 'Loja Borborema'] as const;
+const lojas = STORES.map((store) => store.label) as [string, ...string[]];
 
 const schema = z.object({
   nome: z.string().min(3),
@@ -43,12 +44,17 @@ export default function TrabalheConoscoPage() {
     const form = e?.target as HTMLFormElement;
     const formData = new FormData(form);
 
-    const res = await fetch('/api/trabalhe-conosco', { method: 'POST', body: formData });
-    if (res.ok) {
-      alert('Formulário enviado com sucesso!');
-      reset();
-    } else {
-      alert('Falha ao enviar. Tente novamente.');
+    try {
+      const res = await fetch('/api/trabalhe-conosco', { method: 'POST', body: formData });
+      if (res.ok) {
+        alert('Formulário enviado com sucesso!');
+        reset();
+      } else {
+        const result = await res.json().catch(() => null);
+        alert(result?.error || 'Não foi possível enviar agora. Tente novamente mais tarde.');
+      }
+    } catch {
+      alert('Não foi possível conectar ao site. Verifique sua conexão e tente novamente.');
     }
   }
 
