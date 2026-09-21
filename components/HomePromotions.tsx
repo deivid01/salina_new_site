@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { promotionDateLabel, type PromotionFeed, type PublicPromotion } from '../lib/promotions';
 
 function PromotionImage({
@@ -20,10 +20,11 @@ function PromotionImage({
     <Image
       src={item.imageUrl}
       alt={item.imageAlt}
-      fill
+      width={item.kind === 'banner' ? 1920 : 2480}
+      height={item.kind === 'banner' ? 600 : 3508}
       unoptimized
       priority={priority}
-      className={`object-contain ${className}`}
+      className={`promotion-image ${className}`}
       sizes="(max-width: 767px) 100vw, 1120px"
     />
   );
@@ -31,19 +32,58 @@ function PromotionImage({
 
 function BannerCarousel({ items }: { items: PublicPromotion[] }) {
   const [selectedId, setSelectedId] = useState(items[0]?.id);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(true);
+  const [hidden, setHidden] = useState(false);
+  const [interaction, setInteraction] = useState(0);
   const current = Math.max(
     0,
     items.findIndex((item) => item.id === selectedId),
   );
-  const touchStart = useRef<number | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const select = (id: string) => {
+    setSelectedId(id);
+    setInteraction((value) => value + 1);
+  };
   const move = (direction: number) =>
-    setSelectedId(items[(current + direction + items.length) % items.length].id);
+    select(items[(current + direction + items.length) % items.length].id);
+  const autoplay = !hovered && !focused && !paused && !reducedMotion && !hidden;
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotion = () => setReducedMotion(media.matches);
+    const updateVisibility = () => setHidden(document.visibilityState !== 'visible');
+    updateMotion();
+    updateVisibility();
+    media.addEventListener('change', updateMotion);
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => {
+      media.removeEventListener('change', updateMotion);
+      document.removeEventListener('visibilitychange', updateVisibility);
+    };
+  }, []);
+  useEffect(() => {
+    if (!autoplay || items.length < 2) return;
+    const timer = setTimeout(() => {
+      setSelectedId(items[(current + 1) % items.length].id);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [autoplay, current, items, interaction]);
   if (!items.length) return null;
   return (
     <section
       className="promotion-hero"
       aria-label="Promoções do Salina"
       aria-roledescription="carrossel"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse' || event.pointerType === 'pen') setHovered(true);
+      }}
+      onPointerLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+      }}
       onKeyDown={(event) => {
         if (items.length > 1 && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
           event.preventDefault();
@@ -51,12 +91,22 @@ function BannerCarousel({ items }: { items: PublicPromotion[] }) {
         }
       }}
       onTouchStart={(event) => {
-        touchStart.current = event.touches[0].clientX;
+        const touch = event.touches[0];
+        touchStart.current = { x: touch.clientX, y: touch.clientY };
       }}
       onTouchEnd={(event) => {
-        const delta =
-          (touchStart.current ?? event.changedTouches[0].clientX) - event.changedTouches[0].clientX;
-        if (items.length > 1 && Math.abs(delta) > 60) move(delta > 0 ? 1 : -1);
+        const start = touchStart.current;
+        const touch = event.changedTouches[0];
+        if (start && items.length > 1) {
+          const deltaX = start.x - touch.clientX;
+          const deltaY = start.y - touch.clientY;
+          if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY)) {
+            move(deltaX > 0 ? 1 : -1);
+          }
+        }
+        touchStart.current = null;
+      }}
+      onTouchCancel={() => {
         touchStart.current = null;
       }}
     >
@@ -102,7 +152,7 @@ function BannerCarousel({ items }: { items: PublicPromotion[] }) {
           >
             ‹
           </button>
-          <div className="flex flex-wrap justify-center" aria-label="Escolher banner">
+          <div className="promotion-indicators" aria-label="Escolher banner">
             {items.map((item, index) => (
               <button
                 type="button"
@@ -110,13 +160,13 @@ function BannerCarousel({ items }: { items: PublicPromotion[] }) {
                 className="promotion-dot"
                 aria-label={`Mostrar banner ${index + 1}`}
                 aria-current={current === index ? 'true' : undefined}
-                onClick={() => setSelectedId(item.id)}
+                onClick={() => select(item.id)}
               >
                 <span />
               </button>
             ))}
           </div>
-          <span className="sr-only" aria-live="polite">
+          <span className="sr-only" aria-live={autoplay ? 'off' : 'polite'} aria-atomic="true">
             Banner {current + 1} de {items.length}
           </span>
           <button
@@ -127,6 +177,16 @@ function BannerCarousel({ items }: { items: PublicPromotion[] }) {
           >
             ›
           </button>
+          {!reducedMotion && (
+            <button
+              type="button"
+              className="promotion-arrow promotion-autoplay"
+              aria-label={paused ? 'Ativar rotação automática' : 'Pausar rotação automática'}
+              onClick={() => setPaused((value) => !value)}
+            >
+              <span aria-hidden="true">{paused ? '▶' : 'Ⅱ'}</span>
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -278,9 +338,16 @@ function FeaturedOffers({ items }: { items: PublicPromotion[] }) {
   );
 }
 
-export default function HomePromotions({ initial }: { initial: PromotionFeed }) {
+export default function HomePromotions({
+  initial,
+  children,
+}: {
+  initial: PromotionFeed | null;
+  children: ReactNode;
+}) {
   const [feed, setFeed] = useState(initial);
   useEffect(() => {
+    if (!initial) return;
     let timer: ReturnType<typeof setTimeout>;
     let disposed = false;
     let current = initial;
@@ -368,11 +435,17 @@ export default function HomePromotions({ initial }: { initial: PromotionFeed }) 
       window.removeEventListener('pageshow', restore);
     };
   }, [initial]);
-  if (!feed.items.length) return null;
   return (
-    <div className="home-promotions space-y-8 md:space-y-10">
-      <BannerCarousel items={feed.items.filter((item) => item.kind === 'banner')} />
-      <FeaturedOffers items={feed.items.filter((item) => item.kind === 'offer')} />
+    <div className="home-promotions space-y-16">
+      {feed ? (
+        <BannerCarousel items={feed.items.filter((item) => item.kind === 'banner')} />
+      ) : (
+        <p role="status" className="text-sm text-slate-600">
+          As ofertas em destaque estão temporariamente indisponíveis.
+        </p>
+      )}
+      {children}
+      {feed && <FeaturedOffers items={feed.items.filter((item) => item.kind === 'offer')} />}
     </div>
   );
 }

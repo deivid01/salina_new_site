@@ -67,111 +67,107 @@ export default async function HomePage() {
   });
   return (
     <div className="space-y-16 pb-12">
-      {promotions ? (
-        <HomePromotions key={promotions.serverTime} initial={promotions} />
-      ) : (
-        <p role="status" className="text-sm text-slate-600">
-          As ofertas em destaque estão temporariamente indisponíveis.
-        </p>
-      )}
-      <section
-        className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0"
-        style={{ animationDelay: '0ms' }}
-      >
-        <div className="grid items-center gap-10 px-6 py-10 md:grid-cols-2 md:px-10 lg:px-12">
-          <div className="space-y-6">
-            <div className="inline-flex rounded-full border border-blue-100 bg-white px-3 py-1 text-sm font-medium text-blue-800 shadow-sm">
-              Salina Supermercados
+      <HomePromotions key={promotions?.serverTime} initial={promotions}>
+        <section
+          className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0"
+          style={{ animationDelay: '0ms' }}
+        >
+          <div className="grid items-center gap-10 px-6 py-10 md:grid-cols-2 md:px-10 lg:px-12">
+            <div className="space-y-6">
+              <div className="inline-flex rounded-full border border-blue-100 bg-white px-3 py-1 text-sm font-medium text-blue-800 shadow-sm">
+                Salina Supermercados
+              </div>
+              <div className="space-y-4">
+                <h1 className="text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
+                  Confira as ofertas da semana no Salina.
+                </h1>
+                <p className="max-w-lg text-lg text-gray-600">
+                  Veja o jornal, acompanhe as promoções e compre online pelo Salina em Casa.
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link href="/ofertas" className="btn btn-primary px-6 py-3">
+                  Ver ofertas da semana
+                </Link>
+                <a
+                  href={LINKS.delivery}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn border-2 border-gray-300 bg-white px-6 py-3 text-gray-700 hover:border-blue-600 hover:text-blue-600"
+                >
+                  Compre online
+                </a>
+              </div>
             </div>
-            <div className="space-y-4">
-              <h1 className="text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
-                Ofertas frescas, experiência rápida e intuitiva.
-              </h1>
-              <p className="max-w-lg text-lg text-gray-600">
-                Explore o jornal semanal, receba ofertas no WhatsApp e faça compras online com um
-                clique.
+
+            <div className="relative">
+              <Image
+                src="/imgs/banner-slide1.webp"
+                alt="Produtos frescos e delivery do Salina Supermercados"
+                width={900}
+                height={420}
+                priority
+                className="h-auto max-h-[400px] w-full rounded-2xl object-cover shadow-xl"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section
+          className="animate-fade-in-up space-y-6 opacity-0"
+          id="confira-nossas-ofertas"
+          style={{ animationDelay: '100ms' }}
+        >
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="space-y-2">
+              <p className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
+                Ofertas da semana
+              </p>
+              <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">
+                Confira nossas ofertas
+              </h2>
+              <p className="text-gray-600">
+                Jornal digital, delivery e canal de ofertas direto no celular.
               </p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href="/ofertas" className="btn btn-primary px-6 py-3">
-                Ver ofertas da semana
-              </Link>
-              <a
-                href={LINKS.delivery}
-                target="_blank"
-                rel="noreferrer"
-                className="btn border-2 border-gray-300 bg-white px-6 py-3 text-gray-700 hover:border-blue-600 hover:text-blue-600"
-              >
-                Compre online
-              </a>
-            </div>
+            <Link href="/ofertas" className="btn btn-primary w-fit px-5 py-2">
+              Ver todas as ofertas
+            </Link>
           </div>
 
-          <div className="relative">
-            <Image
-              src="/imgs/banner-slide1.webp"
-              alt="Produtos frescos e delivery do Salina Supermercados"
-              width={900}
-              height={420}
-              priority
-              className="h-auto max-h-[400px] w-full rounded-2xl object-cover shadow-xl"
-            />
-          </div>
-        </div>
-      </section>
+          <div className="grid gap-4 md:grid-cols-3">
+            {offers.map((card) => {
+              const Comp = card.external ? 'a' : Link;
 
-      <section
-        className="animate-fade-in-up space-y-6 opacity-0"
-        id="confira-nossas-ofertas"
-        style={{ animationDelay: '100ms' }}
-      >
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <p className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
-              Ofertas da semana
-            </p>
-            <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">Confira nossas ofertas</h2>
-            <p className="text-gray-600">
-              Jornal digital, delivery e canal de ofertas direto no celular.
-            </p>
-          </div>
-          <Link href="/ofertas" className="btn btn-primary w-fit px-5 py-2">
-            Ver todas as ofertas
-          </Link>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {offers.map((card) => {
-            const Comp = card.external ? 'a' : Link;
-
-            return (
-              <Comp
-                key={card.title}
-                href={card.href}
-                {...(card.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
-              >
-                <div
-                  className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${card.iconClass}`}
-                  aria-hidden="true"
+              return (
+                <Comp
+                  key={card.title}
+                  href={card.href}
+                  {...(card.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                  className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
                 >
-                  {card.icon}
-                </div>
-                <span
-                  className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${card.badgeClass}`}
-                >
-                  {card.badge}
-                </span>
-                <h3 className="mt-3 text-lg font-semibold text-gray-900">{card.title}</h3>
-                <p className="mt-2 text-sm text-gray-600">{card.description}</p>
-                <span className="mt-4 inline-block font-medium text-blue-600 transition-colors group-hover:text-blue-800">
-                  {card.cta}
-                </span>
-              </Comp>
-            );
-          })}
-        </div>
-      </section>
+                  <div
+                    className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${card.iconClass}`}
+                    aria-hidden="true"
+                  >
+                    {card.icon}
+                  </div>
+                  <span
+                    className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ${card.badgeClass}`}
+                  >
+                    {card.badge}
+                  </span>
+                  <h3 className="mt-3 text-lg font-semibold text-gray-900">{card.title}</h3>
+                  <p className="mt-2 text-sm text-gray-600">{card.description}</p>
+                  <span className="mt-4 inline-block font-medium text-blue-600 transition-colors group-hover:text-blue-800">
+                    {card.cta}
+                  </span>
+                </Comp>
+              );
+            })}
+          </div>
+        </section>
+      </HomePromotions>
 
       <section
         className="animate-fade-in-up rounded-2xl bg-white p-6 opacity-0 shadow-sm"
