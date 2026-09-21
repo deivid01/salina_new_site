@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { SignJWT } from 'jose';
 import {
+  getAdminUsers,
   getCredentialVersion,
   getJwtSecretBytes,
   verifyAdminPassword,
@@ -23,6 +24,25 @@ process.env.JWT_SECRET = randomBytes(48).toString('hex');
 process.env.APP_ORIGIN = 'http://127.0.0.1:43127';
 process.env.ADM_USERS = 'Administrador';
 
+test('administradores exigem configuração explícita e preservam os usuários configurados', () => {
+  const original = process.env.ADM_USERS;
+  try {
+    delete process.env.ADM_USERS;
+    assert.throws(() => getAdminUsers(), /Configure ADM_USERS/);
+    for (const empty of ['', ' ', ', ,']) {
+      process.env.ADM_USERS = empty;
+      assert.throws(() => getAdminUsers(), /Configure ADM_USERS/);
+    }
+    process.env.ADM_USERS = ' Operador QA , , Editor QA ';
+    assert.deepEqual(getAdminUsers(), ['Operador QA', 'Editor QA']);
+    process.env.ADM_USERS = 'Administrador';
+    assert.deepEqual(getAdminUsers(), ['Administrador']);
+  } finally {
+    if (original === undefined) delete process.env.ADM_USERS;
+    else process.env.ADM_USERS = original;
+  }
+});
+
 test('senha usa scrypt com sal e rejeita senha incorreta', async () => {
   assert.equal(await verifyAdminPassword(password), true);
   assert.equal(await verifyAdminPassword('incorreta'), false);
@@ -39,6 +59,13 @@ test('JWT exige administrador, expiração, emissor, público e versão das cred
       .setExpirationTime(exp)
       .sign(getJwtSecretBytes());
   assert.equal(await verifyAdminToken(await token('Administrador')), true);
+  const validToken = await token('Administrador');
+  delete process.env.ADM_USERS;
+  try {
+    assert.equal(await verifyAdminToken(validToken), false);
+  } finally {
+    process.env.ADM_USERS = 'Administrador';
+  }
   assert.equal(await verifyAdminToken(await token('Desconhecido')), false);
   assert.equal(await verifyAdminToken(await token('Administrador', 'antiga')), false);
   assert.equal(

@@ -5,7 +5,6 @@ import { jwtVerify } from 'jose';
 import { ConfigurationError } from './server/errors';
 
 const scryptAsync = promisify(scrypt);
-const DEFAULT_USERS = ['AdminExample1', 'AdminExample2', 'AdminExample3'];
 export const SESSION_SECONDS = 8 * 60 * 60;
 export const JWT_ISSUER = 'salina-site';
 export const JWT_AUDIENCE = 'salina-admin';
@@ -13,11 +12,11 @@ export const JWT_AUDIENCE = 'salina-admin';
 type CookieRequest = { cookies: { get(name: string): { value?: string } | undefined } };
 
 export function getAdminUsers() {
-  return (
-    process.env.ADM_USERS?.split(',')
-      .map((user) => user.trim())
-      .filter(Boolean) || DEFAULT_USERS
-  );
+  const users = process.env.ADM_USERS?.split(',')
+    .map((user) => user.trim())
+    .filter(Boolean);
+  if (!users?.length) throw new ConfigurationError('Configure ADM_USERS.');
+  return users;
 }
 
 export function getAppOrigin() {

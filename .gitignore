@@ -42,3 +42,16 @@ yarn-error.log*
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Private local documentation and source artwork (never publish)
+/private-docs/
+/exemplo_ofertas_app_clube_salina/
+/links.txt
+/planejamento.txt
+
+# Private keys and local credential containers
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
