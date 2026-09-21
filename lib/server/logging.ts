@@ -23,6 +23,10 @@ const operations = [
   'campaign.update',
   'campaign.status',
   'campaign.page',
+  'promotions.read',
+  'promotions.update',
+  'promotions.public',
+  'promotions.home',
   'media.serve',
   'health',
   'health.database',
@@ -33,6 +37,7 @@ const operations = [
   'storage.cleanup',
   'storage.cleanup.afterCampaign',
   'storage.cleanup.afterDelete',
+  'storage.cleanup.afterPromotion',
   'newspaper.import',
   'migrations',
 ];
@@ -118,7 +123,7 @@ export function sanitizeLog(entry: unknown) {
     result.requestId = value.requestId;
   if (
     typeof value.route === 'string' &&
-    /^\/api\/(?:adm\/)?(?:trabalhe-conosco|sac|health|login|logout|upload-pdf|campanha|campanha\/status|jornal|jornal\/atual|jornal\/\[id\](?:\/pdf)?|media\/\[file\])$/.test(
+    /^\/api\/(?:adm\/)?(?:trabalhe-conosco|sac|health|login|logout|upload-pdf|promocoes|campanha|campanha\/status|jornal|jornal\/atual|jornal\/\[id\](?:\/pdf)?|media\/\[file\])$/.test(
       value.route,
     )
   )

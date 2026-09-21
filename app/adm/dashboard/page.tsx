@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import AdminNewspaper from '../../../components/AdminNewspaper';
+import AdminPromotions from '../../../components/AdminPromotions';
 import type { CampanhaData } from '../../../lib/campaign';
 
 function getCookie(name: string): string {
@@ -318,11 +319,14 @@ export default function AdminDashboard() {
             Olá, {username || 'Administrador'} 👋
           </h2>
           <p className="text-slate-500 text-sm mt-1">
-            Gerencie o PDF de ofertas e as campanhas do site.
+            Gerencie banners, ofertas em destaque, jornal e campanhas do site.
           </p>
         </div>
 
         <AdminNewspaper />
+
+        <AdminPromotions kind="banner" />
+        <AdminPromotions kind="offer" />
 
         <section className="rounded-3xl bg-white shadow-sm border border-slate-100 overflow-hidden">
           <div className="flex items-center gap-3 border-b border-slate-100 px-7 py-5">

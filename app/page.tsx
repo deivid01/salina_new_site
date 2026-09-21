@@ -2,6 +2,11 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { LINKS } from '../lib/links';
 import { STORES } from '../lib/stores';
+import HomePromotions from '../components/HomePromotions';
+import { publicPromotions } from '../lib/server/promotions';
+import { logError } from '../lib/server/errors';
+
+export const dynamic = 'force-dynamic';
 
 const offers = [
   {
@@ -55,9 +60,20 @@ const benefits = [
   { icon: '🏥', text: 'Saúde e bem-estar' },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const promotions = await publicPromotions().catch((error) => {
+    logError('promotions.home', error);
+    return null;
+  });
   return (
     <div className="space-y-16 pb-12">
+      {promotions ? (
+        <HomePromotions key={promotions.serverTime} initial={promotions} />
+      ) : (
+        <p role="status" className="text-sm text-slate-600">
+          As ofertas em destaque estão temporariamente indisponíveis.
+        </p>
+      )}
       <section
         className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0"
         style={{ animationDelay: '0ms' }}

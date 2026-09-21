@@ -11,6 +11,7 @@ export async function GET(request: Request) {
       return Response.json({ status: 'ok' });
     try {
       await getPool().query('SELECT id FROM newspaper_editions LIMIT 1');
+      await getPool().query('SELECT id FROM promotions LIMIT 1');
     } catch (error) {
       logError('health.database', error);
       return Response.json({ status: 'unavailable' }, { status: 503 });

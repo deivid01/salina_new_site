@@ -81,12 +81,21 @@ try {
     await pool.query(
       'TRUNCATE newspaper_editions, storage_garbage, admin_login_attempts, site_content',
     );
+  const promotions = await pool.query("SELECT to_regclass('public.promotions') AS name");
+  if (promotions.rows[0].name) await pool.query('TRUNCATE promotions');
   await pool.end();
   await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
   await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
   await start();
   await command([require.resolve('@playwright/test/cli'), 'test']);
   const before = await (await fetch(`${origin}/api/jornal/atual/pdf`)).arrayBuffer();
+  const promotionFeed = await (await fetch(`${origin}/api/promocoes`)).json();
+  const promotionImages = await Promise.all(
+    promotionFeed.items.map(async (item) => ({
+      url: item.imageUrl,
+      bytes: Buffer.from(await (await fetch(`${origin}${item.imageUrl}`)).arrayBuffer()),
+    })),
+  );
   await stop();
   await start();
   const afterResponse = await fetch(`${origin}/api/jornal/atual/pdf`);
@@ -94,6 +103,17 @@ try {
   if (!afterResponse.ok || !Buffer.from(before).equals(Buffer.from(after)))
     throw new Error('PDF mudou ou desapareceu após reinício.');
   console.log('Persistência após reinício: PDF idêntico.');
+  const restoredPromotions = await (await fetch(`${origin}/api/promocoes`)).json();
+  if (JSON.stringify(restoredPromotions.items) !== JSON.stringify(promotionFeed.items))
+    throw new Error('Promoções mudaram após reinício.');
+  for (const image of promotionImages) {
+    const response = await fetch(`${origin}${image.url}`);
+    if (!response.ok || !image.bytes.equals(Buffer.from(await response.arrayBuffer())))
+      throw new Error('Imagem promocional mudou ou desapareceu após reinício.');
+  }
+  console.log(
+    `Persistência após reinício: ${promotionImages.length} imagens promocionais idênticas.`,
+  );
   if (process.argv.includes('--cpanel')) {
     await stop();
     env.APP_ORIGIN = 'https://homolog.example.invalid';

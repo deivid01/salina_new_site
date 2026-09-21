@@ -1,8 +1,11 @@
 import { observeRequest, errorResponse } from '../../../../lib/server/errors';
 import { serveStoredFile } from '../../../../lib/server/serveFile';
+import { NextRequest } from 'next/server';
+import { isAdminRequest } from '../../../../lib/adminAuth';
+import { promotionMediaAccess } from '../../../../lib/server/promotions';
 
 export const runtime = 'nodejs';
-export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ file: string }> }) {
   return observeRequest(request, '/api/media/[file]', 'media.serve', async () => {
     try {
       const { file } = await params;
@@ -10,6 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
         file.split('.').pop() || ''
       ];
       if (!mime) return new Response(null, { status: 404 });
+      if ((await promotionMediaAccess(file)) === false && !(await isAdminRequest(request)))
+        return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
       return await serveStoredFile(request, file, mime);
     } catch (error) {
       return errorResponse('media.serve', error);
