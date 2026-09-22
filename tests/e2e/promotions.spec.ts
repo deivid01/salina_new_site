@@ -138,13 +138,12 @@ test('painel cria oferta com prévia, preserva campos em erro, edita e descarta 
     .getByLabel('Descrição acessível da imagem')
     .fill('Oferta QA, descrição acessível da arte.');
   await dialog.getByLabel('Título (opcional)').fill('Oferta criada no painel');
-  await dialog.getByLabel('Publicação', { exact: true }).selectOption('published');
-  await dialog.getByRole('button', { name: 'Salvar promoção' }).click();
+  await dialog.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('Defina início e término');
   await expect(dialog.getByLabel('Título (opcional)')).toHaveValue('Oferta criada no painel');
   await dialog.getByLabel('Início', { exact: true }).fill(date(-day));
   await dialog.getByLabel('Término', { exact: true }).fill(date(day));
-  await dialog.getByRole('button', { name: 'Salvar promoção' }).click();
+  await dialog.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(section.getByRole('status')).toContainText('Promoção salva');
   const row = section.getByRole('article').filter({ hasText: 'Oferta criada no painel' });
@@ -155,7 +154,7 @@ test('painel cria oferta com prévia, preserva campos em erro, edita e descarta 
   await input.press('Home');
   await input.pressSequentially('Super ');
   await expect(input).toHaveValue('Super Oferta São João');
-  await editor.getByRole('button', { name: 'Salvar promoção' }).click();
+  await editor.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(section.getByRole('heading', { name: 'Super Oferta São João' })).toBeVisible();
   await section
     .getByRole('article')
@@ -239,12 +238,12 @@ test('carrossel com um e vários banners, teclado, ampliação e seis larguras s
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const hero = page.getByRole('region', { name: 'Promoções do Salina' });
-    await expect(hero.getByRole('heading', { name: second.title })).toBeVisible();
+    await expect(hero.getByAltText(second.imageAlt)).toBeVisible();
     await hero.getByRole('button', { name: 'Próximo banner' }).focus();
     await page.keyboard.press('Enter');
-    await expect(hero.getByRole('heading', { name: first.title })).toBeVisible();
+    await expect(hero.getByAltText(first.imageAlt)).toBeVisible();
     await page.keyboard.press('ArrowLeft');
-    await expect(hero.getByRole('heading', { name: second.title })).toBeVisible();
+    await expect(hero.getByAltText(second.imageAlt)).toBeVisible();
     await expect(hero.getByRole('button', { name: 'Mostrar banner 1' })).toHaveAttribute(
       'aria-current',
       'true',
@@ -280,10 +279,16 @@ test('página aberta publica na hora marcada e remove ao vencer mesmo se atualiz
   });
   await setSchedule(timed, 3, 9);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: timed.title })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: timed.title })).toBeVisible({ timeout: 8000 });
+  await expect(
+    page.getByRole('button', { name: `Ampliar oferta: ${timed.title}`, exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: `Ampliar oferta: ${timed.title}`, exact: true }),
+  ).toBeVisible({ timeout: 8000 });
   await page.route('**/api/promocoes', (route) => route.abort());
-  await expect(page.getByRole('heading', { name: timed.title })).toHaveCount(0, { timeout: 12000 });
+  await expect(
+    page.getByRole('button', { name: `Ampliar oferta: ${timed.title}`, exact: true }),
+  ).toHaveCount(0, { timeout: 12000 });
   expect((await request.get(timed.imageUrl)).status()).toBe(404);
   expect(
     (await (await request.get('/api/promocoes')).json()).items.some(
@@ -326,8 +331,8 @@ test('painel alterna, arquiva e restaura pela interface; formulário cabe nas se
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await dialog.getByRole('button', { name: 'Salvar promoção' }).scrollIntoViewIfNeeded();
-    await expect(dialog.getByRole('button', { name: 'Salvar promoção' })).toBeInViewport();
+    await dialog.getByRole('button', { name: 'Publicar', exact: true }).scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole('button', { name: 'Publicar', exact: true })).toBeInViewport();
     await dialog.evaluate((element) => {
       element.scrollTop = 0;
     });
@@ -355,8 +360,12 @@ test('validade local não depende de uma requisição de atualização terminar'
   });
   try {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: active.title })).toBeVisible();
-    await expect(page.getByRole('heading', { name: active.title })).toHaveCount(0, {
+    await expect(
+      page.getByRole('button', { name: `Ampliar oferta: ${active.title}`, exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Ampliar oferta: ${active.title}`, exact: true }),
+    ).toHaveCount(0, {
       timeout: 10000,
     });
   } finally {

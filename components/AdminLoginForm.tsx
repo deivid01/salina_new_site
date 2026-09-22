@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ThemeToggle from './ThemeToggle';
 import { useRouter } from 'next/navigation';
 
 export default function AdminLoginForm({ users }: { users: string[] }) {
@@ -55,6 +56,9 @@ export default function AdminLoginForm({ users }: { users: string[] }) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#1a2f5e] via-[#284C97] to-[#1DAAE7] flex items-center justify-center p-4">
       <div className="w-full max-w-md">
+        <div className="mb-4 flex justify-end">
+          <ThemeToggle />
+        </div>
         {/* Card principal */}
         <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
           {/* Header */}

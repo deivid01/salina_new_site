@@ -10,17 +10,23 @@ const origin = process.env.TEST_BASE_URL!;
 async function waitForPaintedPdf(page: import('@playwright/test').Page) {
   await expect
     .poll(() =>
-      page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
-        const context = canvas.getContext('2d');
-        if (!context || !canvas.width || !canvas.height) return 0;
-        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-        let colored = 0;
-        for (let i = 0; i < pixels.length; i += 4000) {
-          if (pixels[i + 3] > 0 && (pixels[i] < 220 || pixels[i + 1] < 220 || pixels[i + 2] < 220))
-            colored++;
-        }
-        return colored;
-      }),
+      page
+        .locator('canvas:visible')
+        .first()
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const context = canvas.getContext('2d');
+          if (!context || !canvas.width || !canvas.height) return 0;
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let colored = 0;
+          for (let i = 0; i < pixels.length; i += 4000) {
+            if (
+              pixels[i + 3] > 0 &&
+              (pixels[i] < 220 || pixels[i + 1] < 220 || pixels[i + 2] < 220)
+            )
+              colored++;
+          }
+          return colored;
+        }),
     )
     .toBeGreaterThan(20);
 }
@@ -203,14 +209,8 @@ test('PDF, botões e menu em desktop, tablet, celular e após resize', async ({ 
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto('/ofertas');
-    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.locator('canvas:visible').first()).toBeVisible();
     await waitForPaintedPdf(page);
-    await expect(page.getByText('Página 1 de 2')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
-    const container = page.getByRole('region', { name: 'Visualização do jornal' });
-    await expect
-      .poll(() => container.evaluate((element) => element.scrollWidth - element.clientWidth))
-      .toBeLessThanOrEqual(2);
     await expect(page.getByRole('link', { name: 'Receber no WhatsApp' })).toHaveCSS(
       'text-align',
       'center',
@@ -223,17 +223,25 @@ test('PDF, botões e menu em desktop, tablet, celular e após resize', async ({ 
       'href',
       LINKS.whatsappOfertas,
     );
+    await page.getByRole('button', { name: 'Ampliar página 1', exact: true }).click();
+    await expect(page.getByText('Página 1 de 2')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
+    const container = page.getByLabel('Página ampliada', { exact: true });
+    await expect
+      .poll(() => container.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(2);
     await page.getByRole('button', { name: 'Próxima página' }).click();
     await expect(page.getByText('Página 2 de 2')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Próxima página' })).toBeDisabled();
     await page.getByRole('button', { name: 'Página anterior' }).click();
     await expect(page.getByText('Página 1 de 2')).toBeVisible();
-    await page.getByRole('button', { name: 'Zoom +', exact: true }).click();
+    await page.getByRole('button', { name: 'Ampliar', exact: true }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
-    await page.getByRole('button', { name: 'Zoom -', exact: true }).click();
+    await page.getByRole('button', { name: 'Ajustar', exact: true }).click();
     await waitForPaintedPdf(page);
+    await page.getByRole('button', { name: 'Fechar', exact: true }).click();
     if (width < 1280) await page.getByRole('button', { name: 'Abrir menu' }).click();
     await page.getByRole('button', { name: 'Acessos', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Convênios - CestaWeb' })).toBeVisible();
@@ -255,9 +263,9 @@ test('PDF, botões e menu em desktop, tablet, celular e após resize', async ({ 
       );
     await page.getByRole('link', { name: 'Abrir jornal' }).click();
     await expect(page).toHaveURL(/\/jornal$/);
-    await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.locator('canvas:visible').first()).toBeVisible();
     await waitForPaintedPdf(page);
-    await expect(page.getByText('Página 1 de 2')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ampliar página 2', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(
       true,
     );
@@ -272,7 +280,7 @@ test('PDF corrompido e backend indisponível exibem erro sem quebrar a página',
   );
   await page.goto('/ofertas');
   await expect(
-    page.getByText('Não foi possível carregar o PDF. Tente novamente mais tarde.'),
+    page.getByText('Não foi possível carregar o jornal. Tente novamente mais tarde.'),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Receber no WhatsApp' })).toBeVisible();
   await page.unroute('**/api/jornal/*/pdf');
@@ -295,7 +303,10 @@ test('painel publica PDF e switch oculta/restaura menu e as duas URLs repetidame
   await expect(page.getByRole('heading', { name: 'Atualizar PDF de Ofertas' })).toBeVisible();
   await page.getByLabel('Título da edição').fill('Jornal publicado pelo painel');
   await page.getByLabel('Data de publicação').fill('2026-09-12');
-  await page.locator('input[accept="application/pdf"]').setInputFiles('public/jornal-semanal.pdf');
+  await page
+    .locator('input[accept="application/pdf"]')
+    .first()
+    .setInputFiles('public/jornal-semanal.pdf');
   await page.getByRole('button', { name: 'Publicar PDF', exact: true }).click();
   await expect(page.getByText('Jornal publicado com sucesso!')).toBeVisible();
   await expect
@@ -343,6 +354,7 @@ test('campanhas mantêm CRUD, visibilidade individual, metadados e imagens persi
     multipart: {
       action: 'create-item',
       itemTitulo: 'Campanha de teste',
+      publication: 'published',
       imagem: { name: 'campanha.jpg', mimeType: 'image/jpeg', buffer: image },
     },
   });
@@ -365,8 +377,13 @@ test('campanhas mantêm CRUD, visibilidade individual, metadados e imagens persi
     ).toBe(200);
     await page.goto('/campanha');
     if (hidden)
-      await expect(page.getByRole('heading', { name: 'Campanha São João' })).toHaveCount(0);
-    else await expect(page.getByRole('heading', { name: 'Campanha São João' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Campanha São João', exact: true }),
+      ).toHaveCount(0);
+    else
+      await expect(
+        page.getByRole('heading', { name: 'Campanha São João', exact: true }),
+      ).toBeVisible();
   }
   expect(
     (

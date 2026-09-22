@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { STORE_HOURS } from '../lib/stores';
 import { FaFacebookF, FaInstagram, FaWhatsapp } from 'react-icons/fa';
 import { LINKS } from '../lib/links';
 
@@ -74,9 +75,16 @@ export default function Footer() {
         <div className="space-y-3">
           <div className="font-semibold text-white">Atendimento</div>
           <div className="space-y-2 text-sm text-gray-300">
-            <p>Segunda a sábado: 07:30 às 21h</p>
-            <p>Domingo: 07:30 às 14h</p>
-            <p>Borborema aos domingos: 07:30 às 14h</p>
+            <div>
+              <p className="font-semibold text-white">Ibitinga · América e Perimetral</p>
+              <p>{STORE_HOURS.ibitinga}</p>
+              <p>{STORE_HOURS.domingo}</p>
+            </div>
+            <div className="pt-3">
+              <p className="font-semibold text-white">Borborema e Boraceia</p>
+              <p>{STORE_HOURS.outras}</p>
+              <p>{STORE_HOURS.domingo}</p>
+            </div>
           </div>
           <Link
             href="/sac"

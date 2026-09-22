@@ -41,6 +41,8 @@ export default function PromotionEditor({
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    form.set('publication', submitter?.value === 'published' ? 'published' : 'draft');
     form.set('action', 'save');
     form.set('kind', kind);
     form.set('enabled', String(form.get('enabled') === 'on'));
@@ -230,18 +232,6 @@ export default function PromotionEditor({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <div className="text-sm font-semibold">
-              <label htmlFor={`publication-${kind}`}>Publicação</label>
-              <select
-                id={`publication-${kind}`}
-                name="publication"
-                defaultValue={item?.publication ?? 'draft'}
-                className="input mt-1"
-              >
-                <option value="draft">Rascunho</option>
-                <option value="published">Publicar conforme a validade</option>
-              </select>
-            </div>
             <label className="flex items-center gap-2 text-sm">
               <input name="enabled" type="checkbox" defaultChecked={item?.enabled ?? true} />
               Habilitado para exibição
@@ -252,9 +242,14 @@ export default function PromotionEditor({
               {error}
             </p>
           )}
-          <button type="submit" className="promotion-action w-full">
-            {busy ? 'Salvando…' : 'Salvar promoção'}
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="submit" name="publication" value="draft" className="btn btn-ghost">
+              Salvar como rascunho
+            </button>
+            <button type="submit" name="publication" value="published" className="promotion-action">
+              {busy ? 'Salvando…' : 'Publicar'}
+            </button>
+          </div>
         </fieldset>
       </form>
     </dialog>

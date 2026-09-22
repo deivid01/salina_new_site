@@ -11,23 +11,34 @@ export const dynamic = 'force-dynamic';
 const offers = [
   {
     title: 'Jornal semanal',
-    badge: 'PDF',
+    badge: 'Semanal',
     badgeClass: 'bg-red-50 text-red-600',
     icon: '📄',
     iconClass: 'bg-red-50',
-    description: 'Visualize em flipbook, navegue e dê zoom com conforto.',
-    cta: 'Abrir jornal digital →',
+    description: 'Confira as ofertas da semana, página por página.',
+    cta: 'Abrir jornal',
     href: '/jornal',
   },
   {
-    title: 'Receba ofertas',
+    title: 'Ofertas no WhatsApp',
     badge: 'WhatsApp',
     badgeClass: 'bg-green-50 text-green-600',
     icon: '💬',
     iconClass: 'bg-green-50',
-    description: 'Cadastre-se para receber alertas direto no WhatsApp.',
-    cta: 'Cadastrar no WhatsApp →',
+    description: 'Receba as ofertas da Salina no seu WhatsApp.',
+    cta: 'Receber ofertas',
     href: LINKS.whatsappOfertas,
+    external: true,
+  },
+  {
+    title: 'Comunidades Salina',
+    badge: 'Comunidades',
+    badgeClass: 'bg-blue-50 text-blue-600',
+    icon: '👥',
+    iconClass: 'bg-blue-50',
+    description: 'Escolha sua unidade e participe da comunidade Salina.',
+    cta: 'Escolher comunidade',
+    href: LINKS.comunidades,
     external: true,
   },
   {
@@ -135,7 +146,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {offers.map((card) => {
               const Comp = card.external ? 'a' : Link;
 
@@ -144,7 +155,7 @@ export default async function HomePage() {
                   key={card.title}
                   href={card.href}
                   {...(card.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                  className="group rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
+                  className={`offer-access-card ${card.title.includes('WhatsApp') ? 'offer-access-whatsapp' : card.title.includes('Comunidades') ? 'offer-access-community' : ''}`}
                 >
                   <div
                     className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl text-2xl ${card.iconClass}`}

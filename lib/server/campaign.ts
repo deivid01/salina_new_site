@@ -1,9 +1,15 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { campaignSchema, type CampanhaData } from '../campaign';
+import {
+  campaignSchema,
+  campaignItemSchema,
+  visibleCampaigns,
+  type CampanhaData,
+} from '../campaign';
+import { fromPromotionLocal } from '../promotions';
 import { getPool, transaction } from './db';
 import { AppError, logError } from './errors';
-import { cleanStorageGarbage, imageUpload } from './storage';
+import { cleanStorageGarbage, imageUpload, pdfUpload, storeFile } from './storage';
 
 export async function getCampanhaData(): Promise<CampanhaData> {
   const { rows } = await getPool().query<{ data: unknown }>(
@@ -28,32 +34,76 @@ export async function mutateCampaign(form: FormData) {
         if (form.has(key)) data[key] = String(form.get(key));
       }
       if (form.has('ativa')) data.ativa = form.get('ativa') === 'true';
-    } else if (action === 'create-item') {
-      const titulo = String(form.get('itemTitulo') || '').trim();
-      if (!titulo || titulo.length > 160)
-        throw new AppError(400, 'Informe um título de até 160 caracteres.');
-      const key = await imageUpload(form.get('imagem'));
-      data.campanhas.push({ id: randomUUID(), titulo, imagem: `/api/media/${key}`, hidden: false });
     } else {
-      const item = data.campanhas.find((item) => item.id === form.get('itemId'));
-      if (!item) throw new AppError(404, 'Campanha não encontrada.');
-      if (action === 'delete-item') item.hidden = true;
+      const existing = data.campanhas.find((item) => item.id === form.get('itemId'));
+      if (action !== 'create-item' && !existing)
+        throw new AppError(404, 'Campanha não encontrada.');
+      if (action === 'delete-item' && existing) existing.hidden = true;
       else {
-        if (form.has('itemTitulo')) item.titulo = String(form.get('itemTitulo'));
-        if (form.has('hidden')) item.hidden = form.get('hidden') === 'true';
-        const file = form.get('imagem');
-        if (file instanceof File && file.size > 0) {
-          const key = await imageUpload(file);
+        const candidate = existing
+          ? { ...existing }
+          : {
+              id: randomUUID(),
+              titulo: '',
+              imagem: '/imgs/pending.webp',
+              hidden: false,
+              publication: 'draft' as const,
+            };
+        const values: Record<string, unknown> = { ...candidate };
+        for (const [field, key] of [
+          ['itemTitulo', 'titulo'],
+          ['descricao', 'descricao'],
+          ['imageAlt', 'imageAlt'],
+          ['publication', 'publication'],
+        ] as const)
+          if (form.has(field)) values[key] = String(form.get(field));
+        if (form.has('hidden')) {
+          if (!['true', 'false'].includes(String(form.get('hidden'))))
+            throw new AppError(400, 'Visibilidade inválida.');
+          values.hidden = form.get('hidden') === 'true';
+        }
+        if (form.has('displayOrder')) values.displayOrder = Number(form.get('displayOrder'));
+        for (const key of ['startsAt', 'endsAt'] as const) {
+          if (!form.has(key)) continue;
+          const value = String(form.get(key));
+          values[key] = value ? fromPromotionLocal(value) : null;
+          if (value && !values[key])
+            throw new AppError(400, 'Data inválida. Use o horário de Brasília.');
+        }
+        const parsed = campaignItemSchema.safeParse(values);
+        if (!parsed.success) throw new AppError(400, parsed.error.issues[0].message);
+        const item = parsed.data;
+        const image = form.get('imagem');
+        const regulation = form.get('regulamento');
+        for (const file of [image, regulation])
+          if (file instanceof File && file.name && !file.size)
+            throw new AppError(400, 'O arquivo selecionado está vazio.');
+        // Validate the attachment before storing files or changing the saved content.
+        const pdf =
+          regulation instanceof File && regulation.size > 0 ? await pdfUpload(regulation) : null;
+        if (image instanceof File && image.size > 0)
+          item.imagem = `/api/media/${await imageUpload(image)}`;
+        else if (!existing) throw new AppError(400, 'Selecione a imagem da campanha.');
+        if (form.get('removeRegulation') === 'true') item.regulationKey = null;
+        if (pdf) item.regulationKey = await storeFile(pdf.buffer, 'pdf');
+        if (existing) data.campanhas[data.campanhas.indexOf(existing)] = item;
+        else data.campanhas.push(item);
+        for (const key of [
+          existing?.imagem.startsWith('/api/media/')
+            ? existing.imagem.slice('/api/media/'.length)
+            : null,
+          existing?.regulationKey,
+        ]) {
           if (
-            item.imagem.startsWith('/api/media/') &&
-            !data.campanhas.some((other) => other !== item && other.imagem === item.imagem)
-          ) {
+            key &&
+            !data.campanhas.some(
+              (other) => other.imagem === `/api/media/${key}` || other.regulationKey === key,
+            )
+          )
             await client.query(
               'INSERT INTO storage_garbage (storage_key) VALUES ($1) ON CONFLICT DO NOTHING',
-              [item.imagem.slice('/api/media/'.length)],
+              [key],
             );
-          }
-          item.imagem = `/api/media/${key}`;
         }
       }
     }
@@ -70,4 +120,16 @@ export async function mutateCampaign(form: FormData) {
   });
   await cleanStorageGarbage().catch((error) => logError('storage.cleanup.afterCampaign', error));
   return data;
+}
+
+export async function campaignMediaAccess(key: string) {
+  const data = await getCampanhaData();
+  const referenced = data.campanhas.some((item) => item.imagem === `/api/media/${key}`);
+  return referenced
+    ? visibleCampaigns(data, Date.now()).some((item) => item.imagem === `/api/media/${key}`)
+    : null;
+}
+
+export function currentCampaigns(data: CampanhaData) {
+  return visibleCampaigns(data, Date.now());
 }

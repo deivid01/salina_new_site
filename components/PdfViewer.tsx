@@ -1,18 +1,10 @@
 'use client';
 
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Document, Page, pdfjs } from 'react-pdf';
+import { Document, Page } from 'react-pdf';
 import NewspaperStatus from './NewspaperStatus';
 
-const assetBase = `/pdfjs/${pdfjs.version}/`;
-pdfjs.GlobalWorkerOptions.workerSrc = `${assetBase}pdf.worker.min.mjs`;
-const options = {
-  cMapUrl: `${assetBase}cmaps/`,
-  cMapPacked: true,
-  standardFontDataUrl: `${assetBase}standard_fonts/`,
-  wasmUrl: `${assetBase}wasm/`,
-  isEvalSupported: false,
-};
+import { pdfOptions } from '../lib/pdfOptions';
 
 type PdfViewerProps = {
   file: string;
@@ -81,7 +73,7 @@ function ResponsivePdf({
           ) : (
             <Document
               file={file}
-              options={options}
+              options={pdfOptions}
               className="flex justify-center"
               loading={<NewspaperStatus loading />}
               error={

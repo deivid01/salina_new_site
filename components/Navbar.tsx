@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import ThemeToggle from './ThemeToggle';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { LINKS } from '../lib/links';
@@ -115,7 +116,7 @@ function NavigationMenus() {
         }
       }}
     >
-      <div className="container flex items-center justify-between py-3">
+      <div className="container flex items-center justify-between gap-2 py-3">
         <Link
           href="/"
           className="flex items-center gap-3 text-lg font-semibold text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
@@ -128,13 +129,14 @@ function NavigationMenus() {
               className="h-7 w-7 object-contain"
             />
           </span>
-          <span>Salina Supermercados</span>
+          <span className="text-sm sm:text-lg">Salina Supermercados</span>
         </Link>
-        <div className="flex items-center xl:hidden">
+        <div className="ml-auto flex items-center gap-2 xl:order-last xl:ml-2">
+          <ThemeToggle />
           <button
             ref={mobileButton}
             type="button"
-            className="flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white text-gray-900 transition-colors hover:border-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            className="flex h-10 w-10 shrink-0 flex-col xl:hidden items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white text-gray-900 transition-colors hover:border-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
             onClick={() => {
               setOpen((state) => !state);
               setDropdown(null);

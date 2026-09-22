@@ -67,6 +67,11 @@ test('banner proporcional, destaques após os cards e larguras de 360 a 1920 px'
       const track = document.querySelector('.promotion-offer-track')!;
       const card = track.querySelector('article')!.getBoundingClientRect();
       return {
+        controlsOnImage: (() => {
+          const controls = document.querySelector('.promotion-controls')!.getBoundingClientRect();
+          return controls.top >= frame.top - 1 && controls.bottom <= frame.bottom + 1;
+        })(),
+        offerFooter: !!document.querySelector('.promotion-offer-open h3, .promotion-offer-open p'),
         frameHeight: frame.height,
         imageHeight: art.height,
         imageWidth: art.width,
@@ -78,6 +83,8 @@ test('banner proporcional, destaques após os cards e larguras de 360 a 1920 px'
         cardWidth: card.width,
       };
     });
+    expect(measurements.controlsOnImage).toBe(true);
+    expect(measurements.offerFooter).toBe(false);
     expect(measurements.immediatelyAfter).toBe(true);
     expect(measurements.afterCards).toBe(true);
     expect(measurements.overflow).toBe(false);

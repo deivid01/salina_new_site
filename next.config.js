@@ -2,7 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   agentRules: false,
-  experimental: { proxyClientMaxBodySize: '32mb' },
+  experimental: { proxyClientMaxBodySize: '36mb' },
   async rewrites() {
     return {
       beforeFiles: [{ source: '/jornal-semanal.pdf', destination: '/api/jornal/atual/pdf' }],

@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
+import CampaignShowcase from '../../components/CampaignShowcase';
+
 import Link from 'next/link';
-import { getCampanhaData } from '../../lib/server/campaign';
+import { getCampanhaData, currentCampaigns } from '../../lib/server/campaign';
 import { logError } from '../../lib/server/errors';
 import { LINKS } from '../../lib/links';
 
@@ -49,7 +50,7 @@ export default async function CampanhaPage() {
         Não foi possível carregar as campanhas. Tente novamente mais tarde.
       </p>
     );
-  const campanhasVisiveis = campanha.campanhas.filter((item) => !item.hidden);
+  const campanhasVisiveis = currentCampaigns(campanha);
 
   if (!campanha.ativa) notFound();
 
@@ -58,9 +59,6 @@ export default async function CampanhaPage() {
       <section className="animate-fade-in-up overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-50 via-white to-gray-50 opacity-0 shadow-sm">
         <div className="grid items-center gap-8 px-6 py-10 md:grid-cols-[1.1fr_0.9fr] md:px-10">
           <div className="space-y-5">
-            <span className="inline-flex rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-sm font-medium text-blue-800">
-              {campanha.subtitulo}
-            </span>
             <div className="space-y-4">
               <h1 className="text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
                 {campanha.titulo}
@@ -82,15 +80,8 @@ export default async function CampanhaPage() {
             </div>
           </div>
 
-          <div className="rounded-2xl bg-white p-3 shadow-xl">
-            <Image
-              src={campanhasVisiveis[0]?.imagem || '/imgs/banner-slide2.jpg'}
-              alt={campanhasVisiveis[0]?.titulo || 'Campanha Salina Supermercados'}
-              width={900}
-              height={420}
-              priority
-              className="h-auto w-full rounded-xl object-cover"
-            />
+          <div className="min-w-0">
+            <CampaignShowcase items={campanhasVisiveis} carousel />
           </div>
         </div>
       </section>
@@ -107,25 +98,7 @@ export default async function CampanhaPage() {
             </p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            {campanhasVisiveis.map((item) => (
-              <article
-                key={item.id}
-                className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-1 hover:shadow-lg"
-              >
-                <Image
-                  src={item.imagem}
-                  alt={item.titulo}
-                  width={900}
-                  height={420}
-                  className="h-auto w-full object-cover"
-                />
-                <div className="border-t border-gray-100 px-5 py-4">
-                  <h3 className="font-semibold text-gray-900">{item.titulo}</h3>
-                </div>
-              </article>
-            ))}
-          </div>
+          <CampaignShowcase items={campanhasVisiveis} />
         </section>
       ) : (
         <div className="animate-fade-in-up rounded-2xl border border-gray-100 bg-white p-10 text-center opacity-0 shadow-sm">

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { limitedFormData, requireAdmin } from '../../../../lib/server/adminRequest';
 import { getCampanhaData, mutateCampaign } from '../../../../lib/server/campaign';
 import { observeRequest, errorResponse } from '../../../../lib/server/errors';
-import { MAX_IMAGE_BYTES } from '../../../../lib/server/storage';
+import { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from '../../../../lib/server/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   return observeRequest(request, '/api/adm/campanha', 'campaign.update', async () => {
     try {
       await requireAdmin(request, true);
-      const form = await limitedFormData(request, MAX_IMAGE_BYTES + 64 * 1024);
+      const form = await limitedFormData(request, MAX_IMAGE_BYTES + MAX_PDF_BYTES + 64 * 1024);
       return NextResponse.json({ ok: true, data: await mutateCampaign(form) });
     } catch (error) {
       return errorResponse('campaign.update', error);
