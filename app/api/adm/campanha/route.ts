@@ -3,6 +3,7 @@ import { limitedFormData, requireAdmin } from '../../../../lib/server/adminReque
 import { getCampanhaData, mutateCampaign } from '../../../../lib/server/campaign';
 import { observeRequest, errorResponse } from '../../../../lib/server/errors';
 import { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from '../../../../lib/server/storage';
+import { revalidateEditorial } from '../../../../lib/server/editorialCache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,9 @@ export async function POST(request: NextRequest) {
     try {
       await requireAdmin(request, true);
       const form = await limitedFormData(request, MAX_IMAGE_BYTES + MAX_PDF_BYTES + 64 * 1024);
-      return NextResponse.json({ ok: true, data: await mutateCampaign(form) });
+      const data = await mutateCampaign(form);
+      await revalidateEditorial('campaign');
+      return NextResponse.json({ ok: true, data });
     } catch (error) {
       return errorResponse('campaign.update', error);
     }

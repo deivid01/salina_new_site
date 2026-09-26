@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { limitedJson, requireAdmin } from '../../../../../lib/server/adminRequest';
 import { observeRequest, AppError, errorResponse } from '../../../../../lib/server/errors';
 import { deleteEdition, updateEdition } from '../../../../../lib/server/newspaper';
+import { revalidateEditorial } from '../../../../../lib/server/editorialCache';
 
 type Context = { params: Promise<{ id: string }> };
 async function editionId(context: Context) {
@@ -14,10 +15,9 @@ export async function PATCH(request: NextRequest, context: Context) {
   return observeRequest(request, '/api/adm/jornal/[id]', 'newspaper.update', async () => {
     try {
       await requireAdmin(request, true);
-      return Response.json({
-        ok: true,
-        edition: await updateEdition(await editionId(context), await limitedJson(request)),
-      });
+      const edition = await updateEdition(await editionId(context), await limitedJson(request));
+      await revalidateEditorial('newspaper');
+      return Response.json({ ok: true, edition });
     } catch (error) {
       return errorResponse('newspaper.update', error);
     }
@@ -28,6 +28,7 @@ export async function DELETE(request: NextRequest, context: Context) {
     try {
       await requireAdmin(request, true);
       await deleteEdition(await editionId(context));
+      await revalidateEditorial('newspaper');
       return Response.json({ ok: true });
     } catch (error) {
       return errorResponse('newspaper.delete', error);

@@ -4,6 +4,7 @@ import { limitedFormData, requireAdmin } from '../../../../lib/server/adminReque
 import { AppError, observeRequest } from '../../../../lib/server/errors';
 import { listPromotions, mutatePromotion } from '../../../../lib/server/promotions';
 import { MAX_IMAGE_BYTES } from '../../../../lib/server/storage';
+import { revalidateEditorial } from '../../../../lib/server/editorialCache';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,9 +29,8 @@ export async function POST(request: NextRequest) {
   return observeRequest(request, '/api/adm/promocoes', 'promotions.update', async () => {
     await requireAdmin(request, true);
     const form = await limitedFormData(request, MAX_IMAGE_BYTES + 64 * 1024);
-    return Response.json(
-      { item: await mutatePromotion(form) },
-      { headers: { 'Cache-Control': 'no-store' } },
-    );
+    const item = await mutatePromotion(form);
+    await revalidateEditorial('promotions');
+    return Response.json({ item }, { headers: { 'Cache-Control': 'no-store' } });
   });
 }

@@ -1,8 +1,8 @@
-'use client';
-
 import Link from 'next/link';
 import { LINKS } from '../../lib/links';
-import WeeklyJournal from '../../components/WeeklyJournal';
+import CurrentWeeklyJournal from '../../components/CurrentWeeklyJournal';
+
+export const dynamic = 'force-dynamic';
 
 export default function OfertasPage() {
   return (
@@ -39,7 +39,7 @@ export default function OfertasPage() {
         </div>
       </section>
 
-      <WeeklyJournal />
+      <CurrentWeeklyJournal />
 
       <section
         className="animate-fade-in-up grid gap-4 opacity-0 md:grid-cols-3"

@@ -9,9 +9,13 @@ import pg from 'pg';
 
 const require = createRequire(import.meta.url);
 const database = process.env.TEST_DATABASE_URL;
-if (!database || !new URL(database).pathname.endsWith('_test'))
+if (
+  !database ||
+  !new URL(database).pathname.endsWith('_test') ||
+  !['localhost', '127.0.0.1', '[::1]'].includes(new URL(database).hostname)
+)
   throw new Error(
-    'TEST_DATABASE_URL deve apontar para um banco exclusivo com nome terminado em _test.',
+    'TEST_DATABASE_URL deve apontar para um banco local exclusivo com nome terminado em _test.',
   );
 const salt = randomBytes(16);
 const password = randomBytes(24).toString('hex');
@@ -22,6 +26,7 @@ const env = {
   DATABASE_URL: database,
   UPLOAD_DIR: path.join(work, 'uploads'),
   APP_ORIGIN: origin,
+  APP_ENV: 'homologation',
   JWT_SECRET: randomBytes(48).toString('hex'),
   ADM_USERS: 'Administrador QA',
   ADM_PASSWORD_HASH: `scrypt:${salt.toString('hex')}:${scryptSync(password, salt, 64).toString('hex')}`,
@@ -87,8 +92,15 @@ try {
   await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
   await command(['--conditions=react-server', '--import', 'tsx', 'scripts/migrate.ts']);
   await start();
-  await command([require.resolve('@playwright/test/cli'), 'test']);
-  const before = await (await fetch(`${origin}/api/jornal/atual/pdf`)).arrayBuffer();
+  await command([
+    require.resolve('@playwright/test/cli'),
+    'test',
+    ...process.argv.slice(2).filter((arg) => arg !== '--cpanel'),
+  ]);
+  const beforeResponse = await fetch(`${origin}/api/jornal/atual/pdf`);
+  if (![200, 404].includes(beforeResponse.status))
+    throw new Error('Falha ao consultar PDF antes do reinício.');
+  const before = await beforeResponse.arrayBuffer();
   const promotionFeed = await (await fetch(`${origin}/api/promocoes`)).json();
   const promotionImages = await Promise.all(
     promotionFeed.items.map(async (item) => ({
@@ -97,12 +109,39 @@ try {
     })),
   );
   await stop();
+  env.APP_ENV = 'production';
   await start();
+  for (const route of ['/', '/ofertas', '/jornal', '/campanha', '/privacidade']) {
+    const response = await fetch(`${origin}${route}`);
+    if (response.headers.has('x-robots-tag'))
+      throw new Error('Produção não deve herdar noindex de homologação.');
+  }
+  const environmentLogin = await fetch(`${origin}/api/adm/login`, {
+    method: 'POST',
+    headers: { Origin: env.APP_ORIGIN, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: env.ADM_USERS, password }),
+  });
+  if (!environmentLogin.ok) throw new Error('Login para verificar ambiente falhou.');
+  const cookie = environmentLogin.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ');
+  const dashboard = await fetch(`${origin}/adm/dashboard`, { headers: { Cookie: cookie } });
+  if (!dashboard.ok || !(await dashboard.text()).includes('Ambiente: PRODUÇÃO'))
+    throw new Error('Painel não identificou produção em runtime.');
+  console.log('Mesmo build em produção: badge correto e SEO sem noindex.');
   const afterResponse = await fetch(`${origin}/api/jornal/atual/pdf`);
   const after = await afterResponse.arrayBuffer();
-  if (!afterResponse.ok || !Buffer.from(before).equals(Buffer.from(after)))
+  if (
+    afterResponse.status !== beforeResponse.status ||
+    !Buffer.from(before).equals(Buffer.from(after))
+  )
     throw new Error('PDF mudou ou desapareceu após reinício.');
-  console.log('Persistência após reinício: PDF idêntico.');
+  console.log(
+    beforeResponse.ok
+      ? 'Persistência após reinício: PDF idêntico.'
+      : 'Persistência após reinício: jornal continua ausente.',
+  );
   const restoredPromotions = await (await fetch(`${origin}/api/promocoes`)).json();
   if (JSON.stringify(restoredPromotions.items) !== JSON.stringify(promotionFeed.items))
     throw new Error('Promoções mudaram após reinício.');

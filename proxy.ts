@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdminToken } from './lib/adminAuth';
+import { getAppEnvironment } from './lib/server/environment';
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -32,9 +33,12 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (getAppEnvironment() === 'homologation')
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
 }
 
 export const config = {
-  matcher: ['/adm/dashboard/:path*', '/api/adm/:path*'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 };

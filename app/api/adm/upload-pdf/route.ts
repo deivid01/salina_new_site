@@ -3,6 +3,7 @@ import { limitedFormData, requireAdmin } from '../../../../lib/server/adminReque
 import { observeRequest, errorResponse } from '../../../../lib/server/errors';
 import { createEdition } from '../../../../lib/server/newspaper';
 import { MAX_PDF_BYTES, pdfUpload } from '../../../../lib/server/storage';
+import { revalidateEditorial } from '../../../../lib/server/editorialCache';
 
 export const runtime = 'nodejs';
 
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
         buffer,
         originalName,
       );
+      await revalidateEditorial('newspaper');
       return NextResponse.json({ ok: true, edition, path: edition.pdfUrl }, { status: 201 });
     } catch (error) {
       return errorResponse('newspaper.upload', error);

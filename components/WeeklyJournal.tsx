@@ -3,17 +3,26 @@
 import dynamic from 'next/dynamic';
 import { useCurrentNewspaper } from '../lib/useCurrentNewspaper';
 import NewspaperStatus from './NewspaperStatus';
+import type { NewspaperEdition } from '../lib/newspaper';
 
 const JournalGallery = dynamic(() => import('./JournalGallery'), {
   ssr: false,
   loading: () => <NewspaperStatus loading />,
 });
 
-export default function WeeklyJournal() {
-  const { edition, loading, error } = useCurrentNewspaper();
+export default function WeeklyJournal({
+  initialEdition,
+  initialError,
+}: {
+  initialEdition?: NewspaperEdition | null;
+  initialError?: string;
+}) {
+  const { edition, loading, error } = useCurrentNewspaper(initialEdition, initialError);
   return (
     <div className="space-y-5">
-      {edition ? (
+      {error ? (
+        <NewspaperStatus error={error} />
+      ) : edition ? (
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>

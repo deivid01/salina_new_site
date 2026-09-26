@@ -1,6 +1,16 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { PromotionFeed, PublicPromotion } from '../../lib/promotions';
 
+async function openHomeWithClock(page: Page, items?: PublicPromotion[]) {
+  const now = Date.now();
+  // Let hydration finish before pausing; hovering prevents autoplay during the time jump.
+  await page.clock.install({ time: now - 60000 });
+  const feed = await openHome(page, items);
+  await page.getByRole('region', { name: 'Promoções do Salina' }).hover();
+  await page.clock.pauseAt(now);
+  return feed;
+}
+
 function promotion(id: string, kind: 'banner' | 'offer'): PublicPromotion {
   return {
     id,
@@ -106,9 +116,7 @@ test('autoplay em cinco segundos, loop, reinício do relógio e pausa explícita
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await openHome(page);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await openHomeWithClock(page);
   const hero = page.getByRole('region', { name: 'Promoções do Salina' });
   const first = hero.getByRole('button', { name: 'Mostrar banner 1' });
   const second = hero.getByRole('button', { name: 'Mostrar banner 2' });
@@ -139,9 +147,7 @@ test('autoplay em cinco segundos, loop, reinício do relógio e pausa explícita
 
 test('hover, foco, navegação manual e alteração de movimento reduzido', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await openHome(page);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await openHomeWithClock(page);
   const hero = page.getByRole('region', { name: 'Promoções do Salina' });
   const first = hero.getByRole('button', { name: 'Mostrar banner 1' });
   const second = hero.getByRole('button', { name: 'Mostrar banner 2' });
@@ -218,9 +224,7 @@ test('movimento reduzido inicial, banner único e feed vazio preservam o conteú
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const feed = await openHome(page, [promotion('1', 'banner')]);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  const feed = await openHomeWithClock(page, [promotion('1', 'banner')]);
   await page.clock.runFor(15000);
   await expect(page.getByRole('button', { name: 'Próximo banner' })).toHaveCount(0);
   await expect(page.getByAltText('Arte 1')).toBeVisible();
