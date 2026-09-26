@@ -15,14 +15,16 @@ function OfferPreview({ item }: { item: PublicPromotion }) {
       title={item.title || 'Oferta em destaque'}
       label={`Ampliar oferta: ${item.title || item.imageAlt}`}
       trigger={
-        <Image
-          src={item.imageUrl}
-          alt={item.imageAlt}
-          width={2480}
-          height={3508}
-          unoptimized
-          className="promotion-image"
-        />
+        <span className="promotion-offer-media">
+          <Image
+            src={item.imageUrl}
+            alt={item.imageAlt}
+            fill
+            sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 280px"
+            unoptimized
+            className="promotion-image"
+          />
+        </span>
       }
     >
       {item.description && <p>{item.description}</p>}

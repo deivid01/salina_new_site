@@ -143,6 +143,16 @@
 .promotion-offer-image {
   border-radius: 11px 11px 0 0;
 }
+.promotion-offer-media {
+  display: block;
+  position: relative;
+  aspect-ratio: 2480 / 3508;
+  border-radius: inherit;
+}
+.promotion-offer-media .promotion-image {
+  object-fit: contain;
+  object-position: center;
+}
 .promotion-dialog {
   width: min(720px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
