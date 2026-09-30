@@ -55,6 +55,7 @@ const events = new Set([
 const errorCodes = new Set([
   'INVALID_REQUEST',
   'INVALID_FORM',
+  'INVALID_STORE',
   'INVALID_ATTACHMENT',
   'INTERNAL_ERROR',
   'CONFIGURATION_ERROR',

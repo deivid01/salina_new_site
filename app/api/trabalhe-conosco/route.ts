@@ -1,6 +1,7 @@
 import { assertSameOrigin, limitedFormData } from '../../../lib/server/adminRequest';
 import { observeRequest, errorResponse, AppError } from '../../../lib/server/errors';
 import { sendContactMail, contactField, contactEmail } from '../../../lib/server/mailer';
+import { careerRouting } from '../../../lib/server/careerRouting';
 
 export const runtime = 'nodejs';
 
@@ -12,7 +13,11 @@ export async function POST(req: Request) {
       const nome = contactField(form, 'nome', 200, true);
       const email = contactEmail(form);
       const telefone = contactField(form, 'telefone', 200, false);
-      const loja = contactField(form, 'loja', 200, false);
+      if (form.getAll('loja').length !== 1) {
+        throw new AppError(400, 'Selecione uma unidade válida.', 'INVALID_STORE');
+      }
+      const loja = careerRouting(form.get('loja'));
+      const cep = contactField(form, 'cep', 200, false);
       const setor = contactField(form, 'setor', 200, false);
       const escolaridade = contactField(form, 'escolaridade', 200, false);
       const nascimento = contactField(form, 'nascimento', 200, false);
@@ -46,11 +51,18 @@ export async function POST(req: Request) {
         });
       }
 
-      await sendContactMail('RH_EMAIL', {
-        subject: `Trabalhe Conosco - ${nome}`,
-        text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nNascimento: ${nascimento}\nLoja: ${loja}\nSetor: ${setor}\nEscolaridade: ${escolaridade}\nPrimeiro Emprego: ${primeiroEmprego}\nPCD: ${pcd}\nTermos: ${termos}\nAutorização: ${autorizacaoDados}\n\nSobre:\n${sobre}`,
-        attachments,
-      });
+      const subjectName = nome
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      await sendContactMail(
+        { careerStoreId: loja.id },
+        {
+          subject: `Currículo - ${subjectName} - Loja ${loja.id} - Site`,
+          text: `Nome: ${nome}\nE-mail: ${email}\nTelefone: ${telefone}\nCEP: ${cep}\nNascimento: ${nascimento}\nLoja: ${loja.label}\nSetor: ${setor}\nEscolaridade: ${escolaridade}\nPrimeiro Emprego: ${primeiroEmprego}\nPCD: ${pcd}\nTermos: ${termos}\nAutorização: ${autorizacaoDados}\n\nSobre:\n${sobre}`,
+          attachments,
+        },
+      );
 
       return Response.json({ ok: true });
     } catch (e) {

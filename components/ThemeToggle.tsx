@@ -6,7 +6,6 @@ import { FiMoon, FiSun } from 'react-icons/fi';
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
     const sync = () => {
       let saved: string | null = null;
       try {
@@ -14,15 +13,13 @@ export default function ThemeToggle() {
       } catch {
         /* Preference can remain session-only. */
       }
-      const next = saved === 'dark' || (saved !== 'light' && media.matches);
+      const next = saved === 'dark';
       document.documentElement.dataset.theme = next ? 'dark' : 'light';
       setDark(next);
     };
     sync();
-    media.addEventListener('change', sync);
     window.addEventListener('storage', sync);
     return () => {
-      media.removeEventListener('change', sync);
       window.removeEventListener('storage', sync);
     };
   }, []);

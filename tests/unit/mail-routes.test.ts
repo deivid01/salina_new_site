@@ -72,6 +72,7 @@ function request(form = formData(), route = '/api/trabalhe-conosco') {
 function formData() {
   const form = new FormData();
   for (const [key, value] of Object.entries(candidate)) form.set(key, value);
+  form.set('loja', '1');
   form.set('curriculo', new File([cv], 'curriculo.pdf', { type: 'application/pdf' }));
   return form;
 }
@@ -86,7 +87,7 @@ test('candidatura envia anexo em memória e só confirma após aceitação SMTP;
     return {
       sendMail: async (message: Mail.Options) => {
         sent = message;
-        return { accepted: [process.env.RH_EMAIL], rejected: [] };
+        return { accepted: [message.to, message.cc], rejected: [] };
       },
       close: () => closed++,
     };
@@ -104,7 +105,8 @@ test('candidatura envia anexo em memória e só confirma após aceitação SMTP;
     assert.equal(options.logger, false);
     assert.equal(options.debug, false);
     assert.equal(options.tls, undefined);
-    assert.equal(sent?.to, 'rh@example.invalid');
+    assert.equal(sent?.to, 'rh4@salina.com.br');
+    assert.equal(sent?.cc, 'rh@salina.com.br');
     assert.equal(sent?.attachments?.[0].filename, 'curriculo.pdf');
     assert.deepEqual(sent?.attachments?.[0].content, cv);
     const correlated = logs
@@ -128,11 +130,9 @@ test('configuração ausente/inválida retorna MAIL_NOT_CONFIGURED sem abrir tra
     ['SMTP_HOST', ''],
     ['SMTP_USER', ''],
     ['SMTP_PASS', ''],
-    ['RH_EMAIL', ''],
     ['SMTP_PORT', 'invalid'],
     ['SMTP_PORT', '0'],
     ['SMTP_PORT', '65536'],
-    ['RH_EMAIL', 'not-an-email'],
     ['SMTP_USER', 'not-an-email'],
   ]) {
     const previous = process.env[variable];
@@ -260,4 +260,149 @@ test('SAC usa o mesmo contrato seguro de falha SMTP', async (t) => {
   assert.equal(response.status, 503);
   assert.equal((await response.json()).code, 'SMTP_AUTH_FAILED');
   assert.ok(logs.some((line) => JSON.parse(line).event === 'sac.send'));
+});
+
+test('todas as lojas enviam uma mensagem com cópia central, campos e currículo, sem depender de RH_EMAIL', async (t) => {
+  setup(t);
+  const sent: Mail.Options[] = [];
+  t.mock.method(nodemailer, 'createTransport', () => ({
+    sendMail: async (message: Mail.Options) => {
+      sent.push(message);
+      return { accepted: [message.to, message.cc], rejected: [] };
+    },
+    close() {},
+  }));
+  const fields = {
+    cep: '14940000',
+    nascimento: '2000-01-01',
+    setor: 'Caixa',
+    escolaridade: 'Ensino médio',
+    primeiroEmprego: 'on',
+    pcd: 'on',
+    termos: 'on',
+    autorizacaoDados: 'on',
+  };
+  const stores = [
+    ['1', 'Loja 1 - Jardim América - Ibitinga', 'rh4@salina.com.br'],
+    ['4', 'Loja 4 - Perimetral - Ibitinga', 'rh4@salina.com.br'],
+    ['3', 'Loja 3 - Boracéia', 'rh2@salina.com.br'],
+    ['5', 'Loja 5 - Borborema', 'rh2@salina.com.br'],
+    ['7', 'Loja 7 - Centenário - Ibitinga', 'rh7@salina.com.br'],
+  ];
+  for (const legacy of [undefined, '', 'invalid', 'override@example.invalid']) {
+    if (legacy === undefined) delete process.env.RH_EMAIL;
+    else process.env.RH_EMAIL = legacy;
+    for (const [id, label, recipient] of stores) {
+      const form = formData();
+      form.set('loja', id);
+      for (const [key, value] of Object.entries(fields)) form.set(key, value);
+      for (const key of ['to', 'cc', 'bcc', 'from', 'replyTo', 'recipient', 'RH_EMAIL'])
+        form.set(key, 'override@example.invalid');
+      const before = sent.length;
+      assert.equal((await careers(request(form))).status, 200);
+      assert.equal(sent.length, before + 1);
+      const message = sent.at(-1)!;
+      assert.equal(message.to, recipient);
+      assert.equal(message.cc, 'rh@salina.com.br');
+      assert.equal(message.bcc, undefined);
+      assert.equal(message.replyTo, undefined);
+      assert.deepEqual(message.from, { name: 'Site Salina', address: 'site@example.invalid' });
+      assert.equal(message.subject, `Currículo - ${candidate.nome} - Loja ${id} - Site`);
+      assert.ok(String(message.text).includes(`Loja: ${label}`));
+      for (const value of [...Object.values(candidate), ...Object.values(fields)])
+        assert.ok(String(message.text).includes(value));
+      assert.equal(message.attachments?.[0].filename, 'curriculo.pdf');
+      assert.deepEqual(message.attachments?.[0].content, cv);
+      assert.ok(!JSON.stringify(message).includes('override@example.invalid'));
+    }
+  }
+});
+
+test('lojas ausentes, desconhecidas, duplicadas ou manipuladas não abrem transporte', async (t) => {
+  setup(t);
+  const transport = t.mock.method(nodemailer, 'createTransport', () => {
+    throw new Error('must not connect');
+  });
+  for (const id of [
+    null,
+    '',
+    '2',
+    '01',
+    '1 ',
+    'Loja América',
+    '__proto__',
+    'constructor',
+    'rh4@salina.com.br',
+    '1\r\nBcc: injected@example.invalid',
+    new File(['1'], 'loja.txt'),
+  ]) {
+    const form = formData();
+    if (id === null) form.delete('loja');
+    else form.set('loja', id);
+    const response = await careers(request(form));
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).code, 'INVALID_STORE');
+  }
+  const form = formData();
+  form.append('loja', '7');
+  assert.equal((await careers(request(form))).status, 400);
+  assert.equal(transport.mock.callCount(), 0);
+});
+
+test('nome no assunto não permite controles ou quebras de cabeçalho', async (t) => {
+  setup(t);
+  let sent: Mail.Options | undefined;
+  t.mock.method(nodemailer, 'createTransport', () => ({
+    sendMail: async (message: Mail.Options) => {
+      sent = message;
+      return { accepted: [message.to, message.cc], rejected: [] };
+    },
+    close() {},
+  }));
+  const form = formData();
+  form.set('nome', 'João\r\nBcc: injected@example.invalid\u0000\u2028\u202e Silva');
+  assert.equal((await careers(request(form))).status, 200);
+  assert.equal(
+    sent?.subject,
+    'Currículo - João Bcc: injected@example.invalid Silva - Loja 1 - Site',
+  );
+  assert.doesNotMatch(sent!.subject!, /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u);
+  assert.equal(sent?.to, 'rh4@salina.com.br');
+  assert.equal(sent?.cc, 'rh@salina.com.br');
+  assert.equal(sent?.bcc, undefined);
+});
+
+test('rejeição da cópia central não confirma sucesso e origem externa não abre SMTP', async (t) => {
+  setup(t);
+  const transport = t.mock.method(nodemailer, 'createTransport', () => ({
+    sendMail: async () => ({ accepted: ['rh4@salina.com.br'], rejected: ['rh@salina.com.br'] }),
+    close() {},
+  }));
+  const response = await careers(request());
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'SMTP_SEND_FAILED');
+  const crossOrigin = request();
+  crossOrigin.headers.set('Origin', 'https://external.example.invalid');
+  assert.equal((await careers(crossOrigin)).status, 403);
+  assert.equal(transport.mock.callCount(), 1);
+});
+
+test('SAC mantém destinatário de ambiente e Reply-To validado', async (t) => {
+  setup(t);
+  let sent: Mail.Options | undefined;
+  t.mock.method(nodemailer, 'createTransport', () => ({
+    sendMail: async (message: Mail.Options) => {
+      sent = message;
+      return { accepted: [message.to], rejected: [] };
+    },
+    close() {},
+  }));
+  const form = formData();
+  form.set('mensagem', candidate.sobre);
+  assert.equal((await sac(request(form, '/api/sac'))).status, 200);
+  assert.equal(sent?.to, 'sac@example.invalid');
+  assert.equal(sent?.cc, undefined);
+  assert.equal(sent?.replyTo, candidate.email);
+  delete process.env.SAC_EMAIL;
+  assert.equal((await sac(request(form, '/api/sac'))).status, 503);
 });

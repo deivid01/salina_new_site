@@ -13,15 +13,25 @@ test('montagem MIME mantém destinatário configurado e anexo em memória sem en
     disableUrlAccess: true,
   });
   const result = await transport.sendMail(
-    mailOptions('RH_EMAIL', {
-      to: 'ignored@example.invalid',
-      subject: 'Currículo QA',
-      text: 'Teste local de formulário.',
-      attachments: [{ filename: 'curriculo.pdf', content: Buffer.from('%PDF-1.7\n%%EOF') }],
-    }),
+    mailOptions(
+      { careerStoreId: '1' },
+      {
+        to: 'ignored@example.invalid',
+        cc: 'ignored@example.invalid',
+        bcc: 'ignored@example.invalid',
+        from: 'ignored@example.invalid',
+        replyTo: 'ignored@example.invalid',
+        envelope: { from: 'ignored@example.invalid', to: 'ignored@example.invalid' },
+        subject: 'Currículo QA',
+        text: 'Teste local de formulário.',
+        attachments: [{ filename: 'curriculo.pdf', content: Buffer.from('%PDF-1.7\n%%EOF') }],
+      },
+    ),
   );
   const message = result.message.toString();
-  assert.match(message, /To: rh@example.invalid/);
+  assert.match(message, /To: rh4@salina.com.br/);
+  assert.match(message, /Cc: rh@salina.com.br/);
+  assert.deepEqual(result.envelope.to, ['rh4@salina.com.br', 'rh@salina.com.br']);
   assert.match(message, /filename=curriculo.pdf/);
   assert.doesNotMatch(message, /ignored@example.invalid/);
   transport.close();

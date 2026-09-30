@@ -4,9 +4,7 @@ import Image from 'next/image';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { STORES } from '../../lib/stores';
-
-const lojas = STORES.map((store) => store.label) as [string, ...string[]];
+import { CAREER_STORES, careerStoreSchema } from '../../lib/careerStores';
 
 const schema = z.object({
   nome: z.string().min(3),
@@ -14,7 +12,7 @@ const schema = z.object({
   email: z.string().email(),
   telefone: z.string().min(8),
   cep: z.string().min(8),
-  loja: z.enum(lojas),
+  loja: careerStoreSchema,
   setor: z.string().min(2),
   escolaridade: z.string(),
   primeiroEmprego: z.boolean().optional(),
@@ -102,7 +100,7 @@ export default function TrabalheConoscoPage() {
       </section>
 
       <section
-        className="animate-fade-in-up grid gap-6 opacity-0 lg:grid-cols-[1fr_340px]"
+        className="animate-fade-in-up grid items-start gap-6 opacity-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]"
         style={{ animationDelay: '100ms' }}
       >
         <form
@@ -128,13 +126,32 @@ export default function TrabalheConoscoPage() {
             <input className="input" type="email" placeholder="E-mail" {...register('email')} />
             <input className="input" placeholder="Telefone" {...register('telefone')} />
             <input className="input" placeholder="CEP" {...register('cep')} />
-            <select className="input" {...register('loja')}>
-              {lojas.map((loja) => (
-                <option key={loja} value={loja}>
-                  {loja}
-                </option>
-              ))}
-            </select>
+            <div className="min-w-0 space-y-2 sm:col-span-2">
+              <label className="label block" htmlFor="loja">
+                Selecione para qual unidade deseja enviar seu currículo
+              </label>
+              <select
+                id="loja"
+                className="input"
+                defaultValue=""
+                required
+                aria-invalid={Boolean(errors.loja)}
+                aria-describedby={errors.loja ? 'loja-error' : undefined}
+                {...register('loja')}
+              >
+                <option value="">Selecione uma unidade</option>
+                {CAREER_STORES.map((loja) => (
+                  <option key={loja.id} value={loja.id}>
+                    {loja.label}
+                  </option>
+                ))}
+              </select>
+              {errors.loja && (
+                <p id="loja-error" className="text-sm text-red-600" role="alert">
+                  {errors.loja.message}
+                </p>
+              )}
+            </div>
             <input className="input" placeholder="Setor desejado" {...register('setor')} />
             <input
               className="input"
@@ -186,19 +203,20 @@ export default function TrabalheConoscoPage() {
           </div>
         </form>
 
-        <aside className="space-y-4">
+        <aside className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col items-center gap-5">
               <Image
                 src="/imgs/QrcodeRH.webp"
                 alt="QR Code do canal de RH do Salina Supermercados"
-                width={96}
-                height={96}
-                className="h-24 w-24 rounded-xl object-contain"
+                width={1131}
+                height={1600}
+                sizes="(max-width: 359px) calc(100vw - 74px), 272px"
+                className="h-auto w-full max-w-[17rem] rounded-xl object-contain"
               />
-              <div>
-                <div className="text-lg font-semibold text-gray-900">Canal do RH</div>
-                <p className="mt-1 text-sm text-gray-600">
+              <div className="w-full">
+                <h2 className="text-xl font-semibold text-gray-900">Canal do RH</h2>
+                <p className="mt-2 text-base leading-relaxed text-gray-600">
                   Use o QR Code para acessar o canal do RH.
                 </p>
               </div>
@@ -206,17 +224,18 @@ export default function TrabalheConoscoPage() {
           </div>
 
           <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col items-center gap-5">
               <Image
                 src="/imgs/pcd.png"
                 alt="Ícone de inclusão PCD"
-                width={96}
-                height={96}
-                className="h-24 w-24 rounded-xl object-contain"
+                width={500}
+                height={500}
+                sizes="(max-width: 359px) calc(100vw - 74px), 272px"
+                className="h-auto w-full max-w-[17rem] rounded-xl object-contain"
               />
-              <div>
-                <div className="text-lg font-semibold text-gray-900">Inclusão PCD</div>
-                <p className="mt-1 text-sm text-gray-600">
+              <div className="w-full">
+                <h2 className="text-xl font-semibold text-gray-900">Inclusão PCD</h2>
+                <p className="mt-2 text-base leading-relaxed text-gray-600">
                   Valorizamos a diversidade e incentivamos candidaturas de PCD.
                 </p>
               </div>

@@ -137,13 +137,11 @@ test('campanha: rascunho, publicação, detalhes, regulamento, agendamento e rem
   expect((await getItem()).regulationKey).toBeNull();
 });
 
-test('tema do sistema, preferência persistida, navegação e contraste das superfícies', async ({
+test('tema claro inicial, preferência persistida, navegação e contraste das superfícies', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('button', { name: 'Ativar tema claro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');

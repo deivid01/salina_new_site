@@ -74,7 +74,7 @@ test('coleta Linux usa estado systemd, ambiente do processo e saúde; exibe some
                   }),
     }),
     readEnvironment: () =>
-      `SMTP_HOST=smtp.private.invalid\0SMTP_PORT=587\0SMTP_USER=site@example.invalid\0SMTP_PASS=${privateData}\0RH_EMAIL=rh@example.invalid\0SAC_EMAIL=sac@example.invalid\0DATABASE_URL=${privateData}`,
+      `SMTP_HOST=smtp.private.invalid\0SMTP_PORT=587\0SMTP_USER=site@example.invalid\0SMTP_PASS=${privateData}\0SAC_EMAIL=sac@example.invalid\0DATABASE_URL=${privateData}`,
     fetcher: async () => Response.json({ status: 'ok', password: privateData }),
   });
   assert.equal(result.systemd.state, 'active');

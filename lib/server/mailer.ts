@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { AppError } from './errors';
 import { mailConfiguration } from './mailConfiguration';
 import { logEvent, safeErrorCode } from './logging';
+import { careerRouting } from './careerRouting';
+import type { CareerStoreId } from '../careerStores';
 
 const unavailableMessage = 'Não foi possível enviar agora. Tente novamente mais tarde.';
 
@@ -38,21 +40,23 @@ export function createMailTransport(env: Record<string, string | undefined> = pr
   });
 }
 
-export function mailOptions(
-  destination: 'SAC_EMAIL' | 'RH_EMAIL',
-  options: Mail.Options,
-): Mail.Options {
-  const to = process.env[destination];
+type MailDestination = 'SAC_EMAIL' | { careerStoreId: CareerStoreId };
+
+export function mailOptions(destination: MailDestination, options: Mail.Options): Mail.Options {
+  const routing = typeof destination === 'object' ? careerRouting(destination.careerStoreId) : null;
+  const to = routing?.to ?? process.env.SAC_EMAIL;
   if (!to || !z.string().email().safeParse(to).success) {
     throw configurationError();
   }
-  return { ...options, from: { name: 'Site Salina', address: process.env.SMTP_USER || '' }, to };
+  return {
+    ...options,
+    ...(routing ? { cc: routing.cc, bcc: undefined, replyTo: undefined, envelope: undefined } : {}),
+    from: { name: 'Site Salina', address: process.env.SMTP_USER || '' },
+    to,
+  };
 }
 
-export async function sendContactMail(
-  destination: 'SAC_EMAIL' | 'RH_EMAIL',
-  options: Mail.Options,
-) {
+export async function sendContactMail(destination: MailDestination, options: Mail.Options) {
   const message = mailOptions(destination, options);
   const transport = createMailTransport();
   try {
