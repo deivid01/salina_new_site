@@ -28,7 +28,7 @@ function OfferPreview({ item }: { item: PublicPromotion }) {
       }
     >
       {item.description && <p>{item.description}</p>}
-      <p className="text-sm text-slate-500">Até {promotionDateLabel(item.endsAt)} (Bras?lia)</p>
+      <p className="text-sm text-slate-500">Até {promotionDateLabel(item.endsAt)} (Brasília)</p>
     </ImageLightbox>
   );
 }
