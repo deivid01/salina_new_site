@@ -4,54 +4,62 @@
 .pnp.js
 
 # Testing
-/coverage
-
-# Next.js
-/.next/
-/out/
-
-# Production
-/build
-
-# Misc
-.DS_Store
-*.pem
-
-# Debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Local env files
-.env
-.env*.local
-.env.*
-!.env.example
-!.env.production.example
-*.jsonl
-/logs/
-/.data/
+/coverage/
 /test-results/
 /playwright-report/
-/tmp/
-/public/pdfjs/
+/blob-report/
 
-# Vercel
-.vercel
+# Next.js and builds
+/.next/
+/out/
+/build/
+/public/pdfjs/
 
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Private keys and credential containers
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Runtime data, uploads and database dumps
+/.data/
+/backups/
+*.dump
+*.bundle
+
+# Logs
+/logs/
+*.log
+*.jsonl
+
+# Temporary files
+/tmp/
+__pycache__/
 
 # Private local documentation and source artwork (never publish)
 /private-docs/
 /exemplo_ofertas_app_clube_salina/
 /links.txt
 /planejamento.txt
+*.psd
 
-# Private keys and local credential containers
-*.key
-*.p12
-*.pfx
-id_rsa
-id_ed25519
+# Hosting, editors and operating systems
+.vercel
+.idea/
+.vscode/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini
